@@ -81,6 +81,7 @@
   </Folder>
   <Folder Name="/docs/">
     <File Path="docs/deviations.md" />
+    <File Path="docs/event-publishing.md" />
     <File Path="Architecture.md" />
     <File Path="docs/ai-decision-timeline.md" />
     <File Path="Phase-1-specification.md" />
@@ -94,8 +95,11 @@
   <Folder Name="/.amazonq/rules/">
     <File Path=".amazonq/rules/instructions.md" />
   </Folder>
+  <Project Path="Abstractions\StudioElf.WebhookHub.Abstractions.csproj" />
   <Project Path="Client\StudioElf.Module.WebhookHub.Client.csproj" />
+  <Project Path="Example\StudioElf.Module.WebhookHubExample.csproj" />
   <Project Path="Package\StudioElf.Module.WebhookHub.Package.csproj" />
   <Project Path="Server\StudioElf.Module.WebhookHub.Server.csproj" />
   <Project Path="Shared\StudioElf.Module.WebhookHub.Shared.csproj" />
+  <Project Path="Tests\StudioElf.Module.WebhookHub.Tests.csproj" />
 </Solution>

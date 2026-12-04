@@ -1,9 +1,13 @@
-using Microsoft.AspNetCore.Builder; 
+using System;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Oqtane.Infrastructure;
+using StudioElf.Module.WebhookHub.Events;
 using StudioElf.Module.WebhookHub.Repository;
 using StudioElf.Module.WebhookHub.Services;
+using StudioElf.WebhookHub.Abstractions;
 
 namespace StudioElf.Module.WebhookHub.Startup
 {
@@ -23,6 +27,13 @@ namespace StudioElf.Module.WebhookHub.Startup
         {
             services.AddTransient<IWebhookHubService, ServerWebhookHubService>();
             services.AddDbContextFactory<WebhookHubContext>(opt => { }, ServiceLifetime.Transient);
+
+            // Phase 1 event publishing and capture
+            services.TryAddSingleton(TimeProvider.System);
+            services.AddSingleton<IWebhookEventRegistry>(sp => new WebhookEventRegistry(sp.GetServices<WebhookEventRegistration>()));
+            services.AddTransient<WebhookEventEnvelopeFactory>();
+            services.AddTransient<IWebhookEventRepository, WebhookEventRepository>();
+            services.AddTransient<IWebhookEventPublisher, WebhookEventCaptureService>();
         }
     }
 }

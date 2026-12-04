@@ -14,8 +14,8 @@ An Oqtane module should be able to publish an event without needing to know whic
 
 Webhook Hub provides the infrastructure to manage those responsibilities.
 
-**Document status:** Proposed architecture  
-**Implementation status:** Foundation stage
+**Document status:** Target architecture; Phase 1 implemented  
+**Implementation status:** Phase 1 implemented. Publishing, registration, envelope, capture and persistence are in place. Delivery, subscriptions and security controls remain planned.
 
 ## 2. Architectural objectives
 
@@ -371,6 +371,22 @@ This document describes the intended architecture and will evolve as implementat
 Architectural decisions will be documented where they materially affect compatibility, security, extensibility or operational behaviour.
 
 The implementation may refine individual components while preserving the fundamental separation between publishing, processing and delivery.
+
+## 18. Phase 1 implementation mapping
+
+| Architecture concept | Phase 1 implementation |
+|---|---|
+| Publishing contract | `StudioElf.WebhookHub.Abstractions.IWebhookEventPublisher` |
+| Event registration | `WebhookEventRegistration` descriptors plus `IWebhookEventRegistry` |
+| Event envelope | `WebhookEventEnvelope` and `WebhookEventEnvelopeFactory` |
+| Event capture | `WebhookEventCaptureService` |
+| Event persistence | `StudioElfWebhookHubEvent` entity and `IWebhookEventRepository` |
+| Site context | Resolved from `ITenantManager`; reads are site-scoped |
+| Example publisher | `StudioElf.Module.WebhookHubExample` |
+
+The publishing abstraction has no dependency on Oqtane or the Hub implementation. The
+Hub persists captured events but does not yet perform subscription matching or external
+delivery.
 
 ---
 

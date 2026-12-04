@@ -7,7 +7,7 @@ StudioElf Webhook Hub is an open-source integration infrastructure project desig
 
 It aims to make it straightforward for Oqtane framework components and independently developed modules to publish business events to external systems without each module having to implement its own webhook infrastructure.
 
-**Project status:** Early development
+**Project status:** Phase 1 implemented — event publishing and capture. External delivery is not yet implemented.
 
 ---
 
@@ -70,6 +70,8 @@ The planned architecture separates event publishing from event processing and ex
 
 The publishing contract is intentionally independent of the Hub implementation. This allows other implementations and future event consumers to use the same abstraction.
 
+Phase 1 implements the publishing contract, event registry, event envelope and durable event capture. The delivery components shown above remain planned.
+
 ## Key objectives
 
 The project is being developed around the following objectives:
@@ -105,29 +107,35 @@ The intended solution separates the reusable abstractions from the Oqtane module
 
 | Project                              | Responsibility                                     | Status  |
 | ------------------------------------ | -------------------------------------------------- | ------- |
-| `StudioElf.WebhookHub.Abstractions`  | Event contracts and publishing abstractions        | Planned |
-| `StudioElf.Module.WebhookHub`        | Oqtane module and Hub implementation               | Development |
-| `StudioElf.Module.WebhookHubExample` | Example demonstrating independent event publishing | Planned |
+| `StudioElf.WebhookHub.Abstractions`  | Event contracts and publishing abstractions        | Phase 1 implemented |
+| `StudioElf.Module.WebhookHub`        | Oqtane module and Hub implementation               | Phase 1 implemented |
+| `StudioElf.Module.WebhookHubExample` | Example demonstrating independent event publishing | Phase 1 implemented |
+| `StudioElf.Module.WebhookHub.Tests`  | Automated tests                                    | Phase 1 implemented |
 
 The final solution structure will follow the conventions of the relevant Oqtane module template.
 
-### **Project status**
+### **Current implementation status**
 
-Early development
+Phase 1 is implemented. See [docs/event-publishing.md](docs/event-publishing.md) for developer documentation.
 
-StudioElf Webhook Hub is currently in its foundation stage. The architecture and development roadmap are being established, with implementation progressing incrementally.
-
-### **Planned capabilities**
+**Implemented**
 
 - Independent event publishing contract for Oqtane modules.
-- Centralised event registration and management.
-- Persistent event outbox.
-- Asynchronous webhook delivery.
+- Explicit event type registration.
+- Standard event envelope with unique identity, UTC timestamp, site and module context and schema version.
+- Durable event capture and persistence with site-scoped reads.
+- Example publisher demonstrating abstraction-only integration.
+- Automated unit and persistence tests.
+
+**Planned**
+
+- Persistent delivery outbox and asynchronous webhook delivery.
 - Configurable endpoint subscriptions.
 - Retry policies and delivery tracking.
 - HMAC request signing and endpoint security.
 - Administration dashboard and diagnostics.
-- Developer SDK and integration examples.
+- Developer SDK and additional integration examples.
+- Inbound webhooks and advanced event filtering.
 
 
 ## Development roadmap

@@ -61,8 +61,74 @@ What rule, instruction, or prompt was updated to prevent recurrence.
 
 ---
 
+### 2026-12-04 - Module targeted net10.0 against Oqtane 11 framework
+
+**Context**
+Starting Phase 1 implementation on the template-generated StudioElf.Module.WebhookHub solution.
+
+**Observed Failure**
+`dotnet build` failed with `CS1705` in the Shared project: `Oqtane.Shared` Version 11.0.0.0 uses `System.Runtime` 11.0.0.0, but the project referenced `System.Runtime` 10.0.0.0.
+
+**Incorrect Assumption**
+The template's `net10.0` target framework matched the locally built Oqtane framework.
+
+**Root Cause**
+The framework is Oqtane 11.0.0 and builds `net11.0`. The module was scaffolded for .NET 10. Direct `<Reference>` HintPaths bypassed package compatibility checks, so the mismatch surfaced only at compile time.
+
+**Correct Pattern**
+Verify `Oqtane.Shared.Constants.Version` and `Directory.Build.props` before building. Align all module `TargetFramework` values and `Microsoft.*` package versions with the framework (net11.0 / 11.0.0).
+
+**Enforcement Update**
+Runtime awareness step: confirm the Oqtane version and target framework before generation. Module projects in this repository target `net11.0`.
+
+---
+
+### 2026-12-04 - Event registration decoupled through DI descriptors
+
+**Context**
+Designing Phase 1 event registration while requiring publishing modules to reference only the abstractions assembly.
+
+**Observed Failure**
+A direct `IWebhookEventRegistry` dependency would force every publishing module to reference the Hub implementation. Having the Hub reference each publisher would invert the dependency instead.
+
+**Incorrect Assumption**
+Publishers could call the Hub registry directly, or the Hub could reference known publisher assemblies at startup.
+
+**Root Cause**
+Both directions couple publisher and Hub. The publishing independence boundary requires a shared contract that neither side implements for the other.
+
+**Correct Pattern**
+`WebhookEventRegistration` is defined in `StudioElf.WebhookHub.Abstractions`. A module's `IServerStartup` adds a descriptor to the service collection. The Hub registry singleton consumes `IEnumerable<WebhookEventRegistration>` at startup. Duplicate payload types or event type names throw deterministically.
+
+**Enforcement Update**
+Documented in `docs/event-publishing.md`. Future event types register through descriptors rather than Hub references.
+
+---
+
+### 2026-12-04 - SQLite lost DateTimeKind on persisted UTC timestamps
+
+**Context**
+Writing Phase 1 EF Core persistence integration tests for `WebhookEvent.OccurredUtc` against SQLite.
+
+**Observed Failure**
+The value round-tripped correctly but materialised with `DateTimeKind.Unspecified`, failing the UTC assertion.
+
+**Incorrect Assumption**
+Storing a UTC `DateTime` preserves its `DateTimeKind` across relational providers.
+
+**Root Cause**
+Most relational providers, including SQLite and SQL Server, do not persist `DateTimeKind`. UTC values are stored, but EF Core cannot infer the kind when reading them back.
+
+**Correct Pattern**
+Apply an EF Core value converter that re-specifies `DateTimeKind.Utc` on read. Write values from `DateTime.UtcNow` or `TimeProvider.GetUtcNow()`.
+
+**Enforcement Update**
+`WebhookHubContext` applies the converter, and the integration test asserts `Kind == Utc`. Review future persisted `DateTime` properties for the same loss.
+
+---
+
 ## Current Status
 
-_No deviations recorded._
+_3 decisions recorded._
 
-The absence of entries indicates full canonical compliance.
+Entries are binding context, not instructions. Apply the correct pattern in future work.

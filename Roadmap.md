@@ -8,7 +8,7 @@ The project is being developed incrementally, establishing a reusable event publ
 
 The roadmap represents planned functionality, not a declaration that all listed capabilities are currently implemented.
 
-**Current project status:** Foundation stage
+**Current project status:** Phase 1 implemented. Event publishing and capture are available; Phase 2 delivery work has not started.
 
 ## Phase 1: Foundation
 
@@ -171,11 +171,11 @@ Features may be refined, reprioritised or deferred as implementation experience 
 
 ## Current milestone
 
-**Phase 1: Foundation**
+**Phase 1: Foundation — implemented**
 
-The immediate focus is to establish the event publishing contract, event envelope, registry and initial capture mechanism, supported by an example module and automated tests.
-
-Subsequent phases will build on this foundation.
+The publishing contract, event envelope, registry, event capture and persistence are
+implemented and covered by automated tests. The next milestone is Phase 2: reliable
+webhook delivery.
 
 ---
 

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Version>1.0.0</Version>
+    <Product>StudioElf.WebhookHub.Abstractions</Product>
+    <Authors>StudioElf</Authors>
+    <Company>StudioElf</Company>
+    <Description>Independent event publishing abstractions for StudioElf Webhook Hub. Intended to be referenced by Oqtane modules without any dependency on the Hub implementation.</Description>
+    <Copyright>StudioElf</Copyright>
+    <AssemblyName>StudioElf.WebhookHub.Abstractions</AssemblyName>
+    <RootNamespace>StudioElf.WebhookHub.Abstractions</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+</Project>

@@ -11,8 +11,8 @@ namespace StudioElf.Module.WebhookHub
             Description = "Reliable event delivery for Oqtane. A reusable integration foundation connecting Oqtane modules business events and external systems",
             Version = "1.0.0",
             ServerManagerType = "StudioElf.Module.WebhookHub.Manager.WebhookHubManager, StudioElf.Module.WebhookHub.Server.Oqtane",
-            ReleaseVersions = "1.0.0",
-            Dependencies = "StudioElf.Module.WebhookHub.Shared.Oqtane",
+            ReleaseVersions = "1.0.0,1.0.0.1",
+            Dependencies = "StudioElf.Module.WebhookHub.Shared.Oqtane,StudioElf.WebhookHub.Abstractions",
             PackageName = "StudioElf.Module.WebhookHub" 
         };
     }

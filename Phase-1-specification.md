@@ -274,78 +274,78 @@ Use this checklist to track actual implementation progress.
 
 ### A. Repository and solution
 
-- [ ] Review existing repository structure.
-- [ ] Confirm Oqtane template conventions.
-- [ ] Confirm target .NET and Oqtane versions.
-- [ ] Review existing dependency injection and service registration.
-- [ ] Confirm project and namespace naming.
-- [ ] Establish the test project structure.
-- [ ] Confirm MIT licence and repository documentation.
+- [x] Review existing repository structure.
+- [x] Confirm Oqtane template conventions.
+- [x] Confirm target .NET and Oqtane versions.
+- [x] Review existing dependency injection and service registration.
+- [x] Confirm project and namespace naming.
+- [x] Establish the test project structure.
+- [x] Confirm MIT licence and repository documentation.
 
 ### B. Event publishing abstraction
 
-- [ ] Define `IWebhookEventPublisher`.
-- [ ] Define publishing method and cancellation behaviour.
-- [ ] Establish abstraction project placement.
-- [ ] Ensure no dependency on Hub internals.
-- [ ] Add unit tests for the publishing contract.
+- [x] Define `IWebhookEventPublisher`.
+- [x] Define publishing method and cancellation behaviour.
+- [x] Establish abstraction project placement.
+- [x] Ensure no dependency on Hub internals.
+- [x] Add unit tests for the publishing contract.
 
 ### C. Event envelope
 
-- [ ] Implement event envelope.
-- [ ] Implement unique event identity.
-- [ ] Implement event type identification.
-- [ ] Implement UTC occurrence timestamp.
-- [ ] Implement site and module context.
-- [ ] Implement schema version.
-- [ ] Implement payload serialisation.
-- [ ] Add envelope tests.
+- [x] Implement event envelope.
+- [x] Implement unique event identity.
+- [x] Implement event type identification.
+- [x] Implement UTC occurrence timestamp.
+- [x] Implement site and module context.
+- [x] Implement schema version.
+- [x] Implement payload serialisation.
+- [x] Add envelope tests.
 
 ### D. Event registry
 
-- [ ] Define `IWebhookEventRegistry`.
-- [ ] Implement event registration.
-- [ ] Implement event discovery.
-- [ ] Handle duplicate registrations.
-- [ ] Add registry tests.
+- [x] Define `IWebhookEventRegistry`.
+- [x] Implement event registration.
+- [x] Implement event discovery.
+- [x] Handle duplicate registrations.
+- [x] Add registry tests.
 
 ### E. Event capture and persistence
 
-- [ ] Implement Hub-side publishing service.
-- [ ] Validate registered event types.
-- [ ] Capture originating site context.
-- [ ] Implement event serialisation.
-- [ ] Implement persistence entity.
-- [ ] Implement repository and data access.
-- [ ] Verify site-level isolation.
-- [ ] Add persistence tests.
+- [x] Implement Hub-side publishing service.
+- [x] Validate registered event types.
+- [x] Capture originating site context.
+- [x] Implement event serialisation.
+- [x] Implement persistence entity.
+- [x] Implement repository and data access.
+- [x] Verify site-level isolation.
+- [x] Add persistence tests.
 
 ### F. Example publisher
 
-- [ ] Define example business event.
-- [ ] Demonstrate publishing through the abstraction.
-- [ ] Verify no dependency on Hub internals.
-- [ ] Document the integration process.
+- [x] Define example business event.
+- [x] Demonstrate publishing through the abstraction.
+- [x] Verify no dependency on Hub internals.
+- [x] Document the integration process.
 
 ### G. Verification and quality
 
-- [ ] Build the complete solution.
-- [ ] Run automated tests.
-- [ ] Verify event persistence.
-- [ ] Verify site isolation.
-- [ ] Verify cancellation handling.
-- [ ] Review error handling.
-- [ ] Review logging.
-- [ ] Review security boundaries.
-- [ ] Confirm no unnecessary dependencies.
-- [ ] Confirm no secrets or customer data are committed.
+- [x] Build the complete solution.
+- [x] Run automated tests.
+- [x] Verify event persistence.
+- [x] Verify site isolation.
+- [x] Verify cancellation handling.
+- [x] Review error handling.
+- [x] Review logging.
+- [x] Review security boundaries.
+- [x] Confirm no unnecessary dependencies.
+- [x] Confirm no secrets or customer data are committed.
 
 ### H. GitHub delivery
 
-- [ ] Update README with actual implementation status.
-- [ ] Commit Phase 1 specification.
-- [ ] Commit architecture documentation.
-- [ ] Commit roadmap documentation.
+- [x] Update README with actual implementation status.
+- [x] Commit Phase 1 specification.
+- [x] Commit architecture documentation.
+- [x] Commit roadmap documentation.
 - [ ] Commit implementation.
 - [ ] Push changes to GitHub.
 - [ ] Review the public repository.
