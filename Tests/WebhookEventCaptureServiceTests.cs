@@ -42,6 +42,7 @@ public class WebhookEventCaptureServiceTests
         var service = new WebhookEventCaptureService(
             registry,
             repository,
+            new FakeSubscriptionMatcher(),
             new WebhookEventEnvelopeFactory(new FixedTimeProvider(_now)),
             tenantManager,
             log);
@@ -144,6 +145,67 @@ public class WebhookEventCaptureServiceTests
     }
 
     [Fact]
+    public async Task PublishAsync_PersistsMatchedDeliveryRecords()
+    {
+        var endpoints = new FakeWebhookEndpointRepository();
+        var subscriptions = new FakeWebhookSubscriptionRepository();
+        var repository = new FakeWebhookEventRepository();
+        var registry = new WebhookEventRegistry();
+        registry.Register<RegisteredEvent>("registered.event");
+        var log = new RecordingLogManager();
+
+        var endpoint = await endpoints.AddEndpointAsync(new Models.WebhookEndpoint
+        {
+            SiteId = 10,
+            Name = "CRM",
+            Url = "https://example.com/hooks/crm",
+            IsEnabled = true,
+            TimeoutSeconds = 30
+        });
+
+        await subscriptions.AddSubscriptionAsync(new Models.WebhookSubscription
+        {
+            SiteId = 10,
+            WebhookEndpointId = endpoint.WebhookEndpointId,
+            EventType = "registered.event",
+            IsEnabled = true
+        });
+
+        var matcher = new WebhookSubscriptionMatcher(subscriptions, endpoints, new FixedTimeProvider(_now));
+        var service = new WebhookEventCaptureService(
+            registry,
+            repository,
+            matcher,
+            new WebhookEventEnvelopeFactory(new FixedTimeProvider(_now)),
+            new FakeTenantManager { Alias = new Alias { TenantId = 1, SiteId = 10 } },
+            log);
+
+        await service.PublishAsync(new RegisteredEvent { Value = 5 });
+
+        var captured = Assert.Single(repository.Events);
+        var delivery = Assert.Single(repository.Deliveries);
+        Assert.Equal(captured.EventId, delivery.EventId);
+        Assert.Equal(10, delivery.SiteId);
+        Assert.Equal("https://example.com/hooks/crm", delivery.DestinationUrl);
+        Assert.Equal(Enums.WebhookDeliveryStatus.Pending, delivery.Status);
+        Assert.Equal(0, delivery.AttemptCount);
+        Assert.Equal(_now.UtcDateTime, delivery.NextAttemptUtc);
+    }
+
+    [Fact]
+    public async Task PublishAsync_PersistenceFailurePropagates()
+    {
+        var (service, repository, _) = CreateService();
+        repository.PersistException = new InvalidOperationException("database unavailable");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.PublishAsync(new RegisteredEvent()));
+
+        Assert.Empty(repository.Events);
+        Assert.Empty(repository.Deliveries);
+    }
+
+    [Fact]
     public async Task PublishAsync_KeepsSitesIsolated()
     {
         var repository = new FakeWebhookEventRepository();
@@ -154,6 +216,7 @@ public class WebhookEventCaptureServiceTests
         var siteOne = new WebhookEventCaptureService(
             registry,
             repository,
+            new FakeSubscriptionMatcher(),
             new WebhookEventEnvelopeFactory(new FixedTimeProvider(_now)),
             new FakeTenantManager { Alias = new Alias { TenantId = 1, SiteId = 1 } },
             log);
@@ -161,6 +224,7 @@ public class WebhookEventCaptureServiceTests
         var siteTwo = new WebhookEventCaptureService(
             registry,
             repository,
+            new FakeSubscriptionMatcher(),
             new WebhookEventEnvelopeFactory(new FixedTimeProvider(_now)),
             new FakeTenantManager { Alias = new Alias { TenantId = 1, SiteId = 2 } },
             log);

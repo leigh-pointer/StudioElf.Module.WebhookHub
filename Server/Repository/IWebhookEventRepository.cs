@@ -23,6 +23,14 @@ namespace StudioElf.Module.WebhookHub.Repository
             CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Persists a captured event and its scheduled delivery records atomically.
+        /// </summary>
+        Task<Models.WebhookEvent> AddEventWithDeliveriesAsync(
+            Models.WebhookEvent webhookEvent,
+            IEnumerable<Models.WebhookDelivery> deliveries,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Retrieves a captured event by its unique identity within a site.
         /// </summary>
         Task<Models.WebhookEvent> GetEventAsync(

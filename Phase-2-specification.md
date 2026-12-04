@@ -3,7 +3,7 @@
 ## Reliable Asynchronous Webhook Delivery
 
 **Phase:** 2  
-**Status:** In Progress — Phase 2.1 complete (2026-12-04)  
+**Status:** In Progress — Phase 2.2 complete (2026-12-04)  
 **Project:** StudioElf Webhook Hub  
 **Target:** Oqtane 11 / .NET 11
 
@@ -404,13 +404,15 @@ _Phase 2.1 complete (2026-12-04): migration `01000002_AddDeliveryModel`; build 0
 
 ### Phase 2.2 - Subscription matching
 
-- [ ] Implement endpoint management services.
-- [ ] Implement subscription management services.
-- [ ] Validate registered event types.
-- [ ] Implement event-to-subscription matching.
-- [ ] Create delivery records during event capture.
-- [ ] Ensure atomic persistence.
-- [ ] Add integration tests.
+- [x] Implement endpoint management services.
+- [x] Implement subscription management services.
+- [x] Validate registered event types.
+- [x] Implement event-to-subscription matching.
+- [x] Create delivery records during event capture.
+- [x] Ensure atomic persistence.
+- [x] Add integration tests.
+
+_Phase 2.2 complete (2026-12-04): endpoint and subscription services, registered-event validation, site-scoped matching, delivery snapshot creation, atomic event + delivery persistence; 75 automated tests pass._
 
 ### Phase 2.3 - Delivery engine
 
@@ -481,6 +483,7 @@ The following remain outside the initial Phase 2 scope:
 - Event replay.
 - Advanced monitoring and reporting.
 - Exactly-once delivery guarantees.
+- Native Oqtane event integration (`IEventSubscriber` bridge). This is a distinct integration workstream sequenced after Phase 2.5.
 
 These may be considered in Phase 3 or Phase 5.
 

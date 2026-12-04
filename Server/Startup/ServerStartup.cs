@@ -33,6 +33,7 @@ namespace StudioElf.Module.WebhookHub.Startup
             services.AddSingleton<IWebhookEventRegistry>(sp => new WebhookEventRegistry(sp.GetServices<WebhookEventRegistration>()));
             services.AddTransient<WebhookEventEnvelopeFactory>();
             services.AddTransient<IWebhookEventRepository, WebhookEventRepository>();
+            services.AddTransient<IWebhookSubscriptionMatcher, WebhookSubscriptionMatcher>();
             services.AddTransient<IWebhookEventPublisher, WebhookEventCaptureService>();
 
             // Phase 2 delivery model repositories
@@ -40,6 +41,8 @@ namespace StudioElf.Module.WebhookHub.Startup
             services.AddTransient<IWebhookSubscriptionRepository, WebhookSubscriptionRepository>();
             services.AddTransient<IWebhookDeliveryRepository, WebhookDeliveryRepository>();
             services.AddTransient<IWebhookDeliveryAttemptRepository, WebhookDeliveryAttemptRepository>();
+            services.AddTransient<IWebhookEndpointService, WebhookEndpointService>();
+            services.AddTransient<IWebhookSubscriptionService, WebhookSubscriptionService>();
         }
     }
 }

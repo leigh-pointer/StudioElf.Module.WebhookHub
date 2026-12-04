@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
@@ -11,8 +12,14 @@ using Oqtane.Enums;
 using Oqtane.Infrastructure;
 using Oqtane.Models;
 using Oqtane.Repository;
+using Oqtane.Security;
+using StudioElf.Module.WebhookHub.Events;
 using StudioElf.Module.WebhookHub.Repository;
+using StudioElf.Module.WebhookHub.Services;
+using WebhookDeliveryEntity = StudioElf.Module.WebhookHub.Models.WebhookDelivery;
+using WebhookEndpointEntity = StudioElf.Module.WebhookHub.Models.WebhookEndpoint;
 using WebhookEventEntity = StudioElf.Module.WebhookHub.Models.WebhookEvent;
+using WebhookSubscriptionEntity = StudioElf.Module.WebhookHub.Models.WebhookSubscription;
 
 namespace StudioElf.Module.WebhookHub.Tests;
 
@@ -76,13 +83,32 @@ internal sealed class FakeWebhookEventRepository : IWebhookEventRepository
 
     public List<WebhookEventEntity> Events { get; } = new();
 
+    public List<WebhookDeliveryEntity> Deliveries { get; } = new();
+
+    public Exception? PersistException { get; set; }
+
     public Task<WebhookEventEntity> AddEventAsync(
         WebhookEventEntity webhookEvent,
         CancellationToken cancellationToken = default)
     {
+        return AddEventWithDeliveriesAsync(webhookEvent, Array.Empty<WebhookDeliveryEntity>(), cancellationToken);
+    }
+
+    public Task<WebhookEventEntity> AddEventWithDeliveriesAsync(
+        WebhookEventEntity webhookEvent,
+        IEnumerable<WebhookDeliveryEntity> deliveries,
+        CancellationToken cancellationToken = default)
+    {
         cancellationToken.ThrowIfCancellationRequested();
+
+        if (PersistException != null)
+        {
+            throw PersistException;
+        }
+
         webhookEvent.WebhookEventId = ++_nextId;
         Events.Add(webhookEvent);
+        Deliveries.AddRange(deliveries);
         return Task.FromResult(webhookEvent);
     }
 
@@ -99,6 +125,165 @@ internal sealed class FakeWebhookEventRepository : IWebhookEventRepository
             Events.Where(item => item.SiteId == siteId)
                 .OrderByDescending(item => item.WebhookEventId)
                 .ToList());
+}
+
+internal sealed class FakeWebhookEndpointRepository : IWebhookEndpointRepository
+{
+    private int _nextId;
+
+    public List<WebhookEndpointEntity> Endpoints { get; } = new();
+
+    public Task<IEnumerable<WebhookEndpointEntity>> GetEndpointsAsync(
+        int siteId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IEnumerable<WebhookEndpointEntity>>(
+            Endpoints.Where(item => item.SiteId == siteId).OrderBy(item => item.Name).ToList());
+
+    public Task<WebhookEndpointEntity> GetEndpointAsync(
+        int webhookEndpointId,
+        int siteId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Endpoints.FirstOrDefault(
+            item => item.WebhookEndpointId == webhookEndpointId && item.SiteId == siteId)!);
+
+    public Task<WebhookEndpointEntity> AddEndpointAsync(
+        WebhookEndpointEntity endpoint,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        endpoint.WebhookEndpointId = ++_nextId;
+        Endpoints.Add(endpoint);
+        return Task.FromResult(endpoint);
+    }
+
+    public Task<WebhookEndpointEntity> UpdateEndpointAsync(
+        WebhookEndpointEntity endpoint,
+        CancellationToken cancellationToken = default)
+    {
+        var index = Endpoints.FindIndex(item => item.WebhookEndpointId == endpoint.WebhookEndpointId);
+        if (index >= 0)
+        {
+            Endpoints[index] = endpoint;
+        }
+
+        return Task.FromResult(endpoint);
+    }
+
+    public Task DeleteEndpointAsync(
+        int webhookEndpointId,
+        int siteId,
+        CancellationToken cancellationToken = default)
+    {
+        Endpoints.RemoveAll(item => item.WebhookEndpointId == webhookEndpointId && item.SiteId == siteId);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeWebhookSubscriptionRepository : IWebhookSubscriptionRepository
+{
+    private int _nextId;
+
+    public List<WebhookSubscriptionEntity> Subscriptions { get; } = new();
+
+    public Task<IEnumerable<WebhookSubscriptionEntity>> GetSubscriptionsAsync(
+        int siteId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IEnumerable<WebhookSubscriptionEntity>>(
+            Subscriptions.Where(item => item.SiteId == siteId).OrderBy(item => item.EventType).ToList());
+
+    public Task<WebhookSubscriptionEntity> GetSubscriptionAsync(
+        int webhookSubscriptionId,
+        int siteId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Subscriptions.FirstOrDefault(
+            item => item.WebhookSubscriptionId == webhookSubscriptionId && item.SiteId == siteId)!);
+
+    public Task<IEnumerable<WebhookSubscriptionEntity>> GetEnabledSubscriptionsAsync(
+        int siteId,
+        string eventType,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IEnumerable<WebhookSubscriptionEntity>>(
+            Subscriptions.Where(item =>
+                    item.SiteId == siteId
+                    && item.EventType == eventType
+                    && item.IsEnabled)
+                .OrderBy(item => item.WebhookSubscriptionId)
+                .ToList());
+
+    public Task<WebhookSubscriptionEntity> AddSubscriptionAsync(
+        WebhookSubscriptionEntity subscription,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        subscription.WebhookSubscriptionId = ++_nextId;
+        Subscriptions.Add(subscription);
+        return Task.FromResult(subscription);
+    }
+
+    public Task<WebhookSubscriptionEntity> UpdateSubscriptionAsync(
+        WebhookSubscriptionEntity subscription,
+        CancellationToken cancellationToken = default)
+    {
+        var index = Subscriptions.FindIndex(item => item.WebhookSubscriptionId == subscription.WebhookSubscriptionId);
+        if (index >= 0)
+        {
+            Subscriptions[index] = subscription;
+        }
+
+        return Task.FromResult(subscription);
+    }
+
+    public Task DeleteSubscriptionAsync(
+        int webhookSubscriptionId,
+        int siteId,
+        CancellationToken cancellationToken = default)
+    {
+        Subscriptions.RemoveAll(item => item.WebhookSubscriptionId == webhookSubscriptionId && item.SiteId == siteId);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class FakeSubscriptionMatcher : IWebhookSubscriptionMatcher
+{
+    public List<WebhookDeliveryEntity> Deliveries { get; } = new();
+
+    public Task<IReadOnlyCollection<WebhookDeliveryEntity>> MatchAsync(
+        WebhookEventEnvelope envelope,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyCollection<WebhookDeliveryEntity>>(Deliveries);
+}
+
+internal sealed class FakeUserPermissions : IUserPermissions
+{
+    public bool Authorized { get; set; } = true;
+
+    public bool IsAuthorized(ClaimsPrincipal user, int siteId, string entityName, int entityId, string permissionName, string roles) => Authorized;
+
+    public bool IsAuthorized(ClaimsPrincipal user, int siteId, string entityName, int entityId, string permissionName) => Authorized;
+
+    public bool IsAuthorized(ClaimsPrincipal user, string permissionName, List<Permission> permissions) => Authorized;
+
+    public bool IsAuthorized(ClaimsPrincipal user, string permissionName, string permissions) => Authorized;
+
+    public User GetUser(ClaimsPrincipal user) => new();
+
+    public User GetUser() => new();
+
+    public bool IsAuthorized(ClaimsPrincipal user, string entityName, int entityId, string permissionName) => Authorized;
+}
+
+internal static class TestHttpContext
+{
+    public static HttpContextAccessor CreateAccessor()
+    {
+        return new HttpContextAccessor
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity())
+            }
+        };
+    }
 }
 
 internal sealed class TestDbContextDependencies : IDBContextDependencies

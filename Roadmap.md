@@ -8,7 +8,7 @@ The project is being developed incrementally, establishing a reusable event publ
 
 The roadmap represents planned functionality, not a declaration that all listed capabilities are currently implemented.
 
-**Current project status:** Phase 2 in progress (2026-12-04). The delivery data model — endpoints, subscriptions, deliveries and attempts — is implemented. The delivery engine has not started.
+**Current project status:** Phase 2 in progress (2026-12-04). Delivery data model, subscription matching and atomic delivery creation are implemented. The delivery engine has not started.
 
 ## Phase 1: Foundation
 
@@ -45,7 +45,6 @@ The roadmap represents planned functionality, not a declaration that all listed 
 ### Planned deliverables
 
 - Implement a persistent event outbox.
-- Intercept Oqtane framework entity events through `IEventSubscriber` and persist them for delivery. Capture `Create`, `Update`, `Delete`, `Login`, `Logout` and `Download`; ignore `Refresh` and `Reload`; use a reference-only payload.
 - Introduce endpoint configuration.
 - Introduce event subscriptions.
 - Match published events against subscriptions.
@@ -67,6 +66,30 @@ The roadmap represents planned functionality, not a declaration that all listed 
 - Site isolation is maintained throughout processing.
 
 **Outcome:** A functioning webhook delivery infrastructure.
+
+## Native Oqtane event integration (after Phase 2)
+
+**Objective:** Let an administrator subscribe to native Oqtane entity events without requiring every module developer to write publishing code.
+
+This is a distinct integration workstream, sequenced after Phase 2.5. It reuses the Phase 2 delivery pipeline; it is not part of the delivery engine itself.
+
+### Planned deliverables
+
+- An `IEventSubscriber` bridge in the Hub server assembly.
+- Capture of `Create`, `Update`, `Delete`, `Login`, `Logout` and `Download` actions.
+- Ignore `Refresh` and `Reload` actions.
+- A reference-only `oqtane.entity.changed` event with tenant, site, entity, action and occurrence time.
+- Subscription configuration for native events alongside module-published events.
+- Install-and-configure validation for a fresh Webhook Hub installation.
+
+### Acceptance criteria
+
+- An administrator can subscribe to native Oqtane events after installing Webhook Hub, without writing code.
+- Native events flow through the same outbox, delivery, retry and attempt history as module-published events.
+- Refresh/Reload noise is excluded.
+- The native event bridge does not block or degrade the originating Oqtane operation.
+
+**Outcome:** Webhook Hub is useful immediately after installation, while retaining the module publishing contract for custom business events.
 
 ## Phase 3: Security and administration
 

@@ -20,12 +20,29 @@ namespace StudioElf.Module.WebhookHub.Repository
             _factory = factory;
         }
 
-        public async Task<Models.WebhookEvent> AddEventAsync(
+        public Task<Models.WebhookEvent> AddEventAsync(
             Models.WebhookEvent webhookEvent,
+            CancellationToken cancellationToken = default)
+        {
+            return AddEventWithDeliveriesAsync(webhookEvent, Array.Empty<Models.WebhookDelivery>(), cancellationToken);
+        }
+
+        public async Task<Models.WebhookEvent> AddEventWithDeliveriesAsync(
+            Models.WebhookEvent webhookEvent,
+            IEnumerable<Models.WebhookDelivery> deliveries,
             CancellationToken cancellationToken = default)
         {
             using var db = _factory.CreateDbContext();
             db.WebhookEvent.Add(webhookEvent);
+
+            if (deliveries != null)
+            {
+                foreach (var delivery in deliveries)
+                {
+                    db.WebhookDelivery.Add(delivery);
+                }
+            }
+
             await db.SaveChangesAsync(cancellationToken);
             return webhookEvent;
         }

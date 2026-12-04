@@ -5,7 +5,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using StudioElf.Module.WebhookHub.Enums;
 using StudioElf.Module.WebhookHub.Repository;
+using WebhookDeliveryEntity = StudioElf.Module.WebhookHub.Models.WebhookDelivery;
 using WebhookEventEntity = StudioElf.Module.WebhookHub.Models.WebhookEvent;
 
 namespace StudioElf.Module.WebhookHub.Tests;
@@ -14,6 +16,7 @@ public class WebhookEventRepositoryTests : IDisposable
 {
     private readonly string _databasePath;
     private readonly WebhookEventRepository _repository;
+    private readonly WebhookDeliveryRepository _deliveries;
 
     public WebhookEventRepositoryTests()
     {
@@ -26,6 +29,7 @@ public class WebhookEventRepositoryTests : IDisposable
         }
 
         _repository = new WebhookEventRepository(factory);
+        _deliveries = new WebhookDeliveryRepository(factory);
     }
 
     [Fact]
@@ -130,6 +134,34 @@ public class WebhookEventRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task AddEventWithDeliveriesAsync_PersistsEventAndDeliveriesTogether()
+    {
+        var eventId = Guid.NewGuid();
+        var delivery = CreateDelivery(eventId, 15);
+
+        await _repository.AddEventWithDeliveriesAsync(
+            CreateEvent(1, "contact.created", eventId),
+            new[] { delivery });
+
+        Assert.NotNull(await _repository.GetEventAsync(eventId, 1));
+        Assert.NotNull(await _deliveries.GetDeliveryAsync(delivery.WebhookDeliveryId, 1));
+    }
+
+    [Fact]
+    public async Task AddEventWithDeliveriesAsync_RollsBackEventWhenDeliveryInsertFails()
+    {
+        var eventId = Guid.NewGuid();
+        await _deliveries.AddDeliveryAsync(CreateDelivery(eventId, 15));
+
+        await Assert.ThrowsAsync<DbUpdateException>(() =>
+            _repository.AddEventWithDeliveriesAsync(
+                CreateEvent(1, "contact.created", eventId),
+                new[] { CreateDelivery(eventId, 15) }));
+
+        Assert.Null(await _repository.GetEventAsync(eventId, 1));
+    }
+
+    [Fact]
     public async Task AddEventAsync_ObservesCancellation()
     {
         using var cancellation = new CancellationTokenSource();
@@ -143,14 +175,33 @@ public class WebhookEventRepositoryTests : IDisposable
 
     private static WebhookEventEntity CreateEvent(int siteId, string eventType)
     {
+        return CreateEvent(siteId, eventType, Guid.NewGuid());
+    }
+
+    private static WebhookEventEntity CreateEvent(int siteId, string eventType, Guid eventId)
+    {
         return new WebhookEventEntity
         {
-            EventId = Guid.NewGuid(),
+            EventId = eventId,
             EventType = eventType,
             OccurredUtc = DateTime.UtcNow,
             SiteId = siteId,
             SchemaVersion = 1,
             Payload = "{}"
+        };
+    }
+
+    private static WebhookDeliveryEntity CreateDelivery(Guid eventId, int subscriptionId)
+    {
+        return new WebhookDeliveryEntity
+        {
+            SiteId = 1,
+            EventId = eventId,
+            WebhookSubscriptionId = subscriptionId,
+            DestinationUrl = "https://example.com/hook",
+            Status = WebhookDeliveryStatus.Pending,
+            AttemptCount = 0,
+            NextAttemptUtc = DateTime.UtcNow
         };
     }
 

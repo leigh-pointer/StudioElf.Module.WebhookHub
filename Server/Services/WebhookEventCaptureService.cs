@@ -22,6 +22,7 @@ namespace StudioElf.Module.WebhookHub.Services
     {
         private readonly IWebhookEventRegistry _registry;
         private readonly IWebhookEventRepository _repository;
+        private readonly IWebhookSubscriptionMatcher _matcher;
         private readonly WebhookEventEnvelopeFactory _envelopeFactory;
         private readonly ITenantManager _tenantManager;
         private readonly ILogManager _logger;
@@ -29,12 +30,14 @@ namespace StudioElf.Module.WebhookHub.Services
         public WebhookEventCaptureService(
             IWebhookEventRegistry registry,
             IWebhookEventRepository repository,
+            IWebhookSubscriptionMatcher matcher,
             WebhookEventEnvelopeFactory envelopeFactory,
             ITenantManager tenantManager,
             ILogManager logger)
         {
             _registry = registry;
             _repository = repository;
+            _matcher = matcher;
             _envelopeFactory = envelopeFactory;
             _tenantManager = tenantManager;
             _logger = logger;
@@ -79,8 +82,9 @@ namespace StudioElf.Module.WebhookHub.Services
             cancellationToken.ThrowIfCancellationRequested();
 
             var envelope = _envelopeFactory.Create(eventData, registration, siteId, context.ModuleId);
+            var deliveries = await _matcher.MatchAsync(envelope, cancellationToken);
 
-            await _repository.AddEventAsync(new Models.WebhookEvent
+            await _repository.AddEventWithDeliveriesAsync(new Models.WebhookEvent
             {
                 EventId = envelope.EventId,
                 EventType = envelope.EventType,
@@ -89,16 +93,17 @@ namespace StudioElf.Module.WebhookHub.Services
                 ModuleId = envelope.ModuleId,
                 SchemaVersion = envelope.SchemaVersion,
                 Payload = envelope.Payload
-            }, cancellationToken);
+            }, deliveries, cancellationToken);
 
             _logger.Log(
                 LogLevel.Information,
                 this,
                 LogFunction.Create,
-                "Webhook Hub event captured {EventId} {EventType} {SiteId}",
+                "Webhook Hub event captured {EventId} {EventType} {SiteId} {DeliveryCount}",
                 envelope.EventId,
                 envelope.EventType,
-                envelope.SiteId);
+                envelope.SiteId,
+                deliveries.Count);
         }
 
         private int ResolveSiteId(string eventType)

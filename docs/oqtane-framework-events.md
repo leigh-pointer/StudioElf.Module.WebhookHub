@@ -84,7 +84,7 @@ requires a process restart or cache eviction before discovery changes take effec
 
 ## Proposed bridge (not implemented)
 
-The following design is recorded for Phase 2. No runtime code exists yet.
+This is a distinct integration workstream, sequenced after Phase 2.5. It is not part of the Phase 2 delivery pipeline. The following design is recorded for that workstream; no runtime code exists yet.
 
 - Add `OqtaneEventSubscriber : IEventSubscriber` to the Hub server assembly.
 - Capture actions: `Create`, `Update`, `Delete`, `Login`, `Logout`, `Download`.

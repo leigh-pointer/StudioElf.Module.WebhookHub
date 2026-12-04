@@ -30,6 +30,14 @@ namespace StudioElf.Module.WebhookHub.Events
         bool TryGetRegistration(Type eventClrType, out WebhookEventRegistration registration);
 
         /// <summary>
+        /// Attempts to find the registration for a stable event type name.
+        /// </summary>
+        /// <param name="eventType">The event type name.</param>
+        /// <param name="registration">The matching registration, when found.</param>
+        /// <returns><c>true</c> when the event type is registered.</returns>
+        bool TryGetRegistration(string eventType, out WebhookEventRegistration registration);
+
+        /// <summary>
         /// Gets the registered event type names.
         /// </summary>
         IReadOnlyCollection<string> GetRegisteredEvents();

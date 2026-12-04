@@ -62,6 +62,21 @@ namespace StudioElf.Module.WebhookHub.Events
         }
 
         /// <inheritdoc />
+        public bool TryGetRegistration(string eventType, out WebhookEventRegistration registration)
+        {
+            if (string.IsNullOrWhiteSpace(eventType))
+            {
+                registration = null;
+                return false;
+            }
+
+            lock (_sync)
+            {
+                return _registrationsByEventType.TryGetValue(eventType, out registration);
+            }
+        }
+
+        /// <inheritdoc />
         public IReadOnlyCollection<string> GetRegisteredEvents()
         {
             lock (_sync)

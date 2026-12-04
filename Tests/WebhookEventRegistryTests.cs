@@ -130,6 +130,27 @@ public class WebhookEventRegistryTests
     }
 
     [Fact]
+    public void TryGetRegistration_ByEventType_IsCaseInsensitive()
+    {
+        var registry = new WebhookEventRegistry();
+        registry.Register<FirstEvent>("contact.created", 2);
+
+        Assert.True(registry.TryGetRegistration("CONTACT.CREATED", out var registration));
+        Assert.Equal(typeof(FirstEvent), registration.EventClrType);
+        Assert.Equal(2, registration.SchemaVersion);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void TryGetRegistration_InvalidEventTypeReturnsFalse(string eventType)
+    {
+        var registry = new WebhookEventRegistry();
+
+        Assert.False(registry.TryGetRegistration(eventType, out _));
+    }
+
+    [Fact]
     public void GetRegisteredEvents_ReturnsSnapshot()
     {
         var registry = new WebhookEventRegistry();
