@@ -166,9 +166,9 @@ dotnet test Tests/StudioElf.Module.WebhookHub.Tests.csproj
 ## 9. Known limitations
 
 - No external delivery, subscriptions, signing or retries.
-- Oqtane 11 provides `IEventSubscriber` and `SyncEvent` for framework entity-change
-  notifications. Phase 1 does not subscribe to framework events; that integration will
-  reuse the existing infrastructure when it is introduced.
+- Oqtane framework entity-change notifications (`SyncEvent`) are not captured in Phase 1.
+  The verified integration design, constraints and proposed Phase 2 bridge are documented
+  in [oqtane-framework-events.md](oqtane-framework-events.md).
 - No administration UI or delivery history.
 - The example is an illustrative library, not an installable Oqtane module.
 - Event capture persists in the publishing request; there is no background processing.

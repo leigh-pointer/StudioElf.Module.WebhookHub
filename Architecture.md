@@ -294,9 +294,9 @@ The implementation will respect:
 - Logging conventions.
 - Background processing conventions.
 
-Existing Oqtane event infrastructure will be evaluated before implementing framework-event integration.
+Existing Oqtane event infrastructure has been evaluated. Oqtane 11 exposes framework entity-change notifications through `IEventSubscriber` and `SyncEvent` (`ISyncManager.EntityChanged`). The notifications are synchronous, in-process and carry entity identifiers rather than entity payloads. A Hub subscriber can capture them and persist them for later delivery; delivery remains a Phase 2 concern. See [docs/oqtane-framework-events.md](docs/oqtane-framework-events.md) for the verified behaviour, constraints and proposed bridge.
 
-In particular, existing server-side event subscription and distribution capabilities should be reused where appropriate rather than replaced with a competing event system.
+The existing subscription and distribution mechanism will be reused rather than replaced with a competing event system.
 
 The publishing abstraction must remain independent of the Hub module.
 

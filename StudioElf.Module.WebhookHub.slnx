@@ -5,9 +5,11 @@
   <Folder Name="/docs/">
     <File Path="docs/deviations.md" />
     <File Path="docs/event-publishing.md" />
+    <File Path="docs/oqtane-framework-events.md" />
     <File Path="Architecture.md" />
     <File Path="docs/ai-decision-timeline.md" />
     <File Path="Phase-1-specification.md" />
+    <File Path="Phase-2-specification.md" />
     <File Path="Roadmap.md" />
   </Folder>
   <Folder Name="/.github/">

@@ -45,6 +45,7 @@ The roadmap represents planned functionality, not a declaration that all listed 
 ### Planned deliverables
 
 - Implement a persistent event outbox.
+- Intercept Oqtane framework entity events through `IEventSubscriber` and persist them for delivery. Capture `Create`, `Update`, `Delete`, `Login`, `Logout` and `Download`; ignore `Refresh` and `Reload`; use a reference-only payload.
 - Introduce endpoint configuration.
 - Introduce event subscriptions.
 - Match published events against subscriptions.
