@@ -7,7 +7,7 @@ StudioElf Webhook Hub is an open-source integration infrastructure project desig
 
 It aims to make it straightforward for Oqtane framework components and independently developed modules to publish business events to external systems without each module having to implement its own webhook infrastructure.
 
-**Project status:** Phase 1 complete — event publishing and capture. External delivery is not yet implemented.
+**Project status:** Phase 2 in progress — delivery data model implemented. External delivery is not yet implemented.
 
 ---
 

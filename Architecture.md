@@ -15,7 +15,7 @@ An Oqtane module should be able to publish an event without needing to know whic
 Webhook Hub provides the infrastructure to manage those responsibilities.
 
 **Document status:** Target architecture; Phase 1 complete  
-**Implementation status:** Phase 1 complete (2026-12-04). Publishing, registration, envelope, capture and persistence are in place. Delivery, subscriptions and security controls remain planned.
+**Implementation status:** Phase 1 complete (2026-12-04); Phase 2.1 delivery model implemented (endpoints, subscriptions, deliveries and attempts). Publishing, registration, envelope and capture are in place. The delivery engine and security controls remain planned.
 
 ## 2. Architectural objectives
 

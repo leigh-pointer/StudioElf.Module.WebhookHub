@@ -3,7 +3,7 @@
 ## Reliable Asynchronous Webhook Delivery
 
 **Phase:** 2  
-**Status:** Planning  
+**Status:** In Progress — Phase 2.1 complete (2026-12-04)  
 **Project:** StudioElf Webhook Hub  
 **Target:** Oqtane 11 / .NET 11
 
@@ -391,14 +391,16 @@ Tests must use controlled HTTP handlers and test database infrastructure. They m
 
 ### Phase 2.1 - Delivery model
 
-- [ ] Define endpoint entity.
-- [ ] Define subscription entity.
-- [ ] Define delivery entity.
-- [ ] Define delivery attempt entity.
-- [ ] Add database migration.
-- [ ] Add indexes and unique constraints.
-- [ ] Implement repositories.
-- [ ] Add persistence tests.
+- [x] Define endpoint entity.
+- [x] Define subscription entity.
+- [x] Define delivery entity.
+- [x] Define delivery attempt entity.
+- [x] Add database migration.
+- [x] Add indexes and unique constraints.
+- [x] Implement repositories.
+- [x] Add persistence tests.
+
+_Phase 2.1 complete (2026-12-04): migration `01000002_AddDeliveryModel`; build 0 warnings/errors; 47 automated tests pass._
 
 ### Phase 2.2 - Subscription matching
 

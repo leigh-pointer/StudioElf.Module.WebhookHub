@@ -8,7 +8,7 @@ The project is being developed incrementally, establishing a reusable event publ
 
 The roadmap represents planned functionality, not a declaration that all listed capabilities are currently implemented.
 
-**Current project status:** Phase 1 complete (2026-12-04). Event publishing and capture are available; Phase 2 delivery work has not started.
+**Current project status:** Phase 2 in progress (2026-12-04). The delivery data model — endpoints, subscriptions, deliveries and attempts — is implemented. The delivery engine has not started.
 
 ## Phase 1: Foundation
 

@@ -34,6 +34,12 @@ namespace StudioElf.Module.WebhookHub.Startup
             services.AddTransient<WebhookEventEnvelopeFactory>();
             services.AddTransient<IWebhookEventRepository, WebhookEventRepository>();
             services.AddTransient<IWebhookEventPublisher, WebhookEventCaptureService>();
+
+            // Phase 2 delivery model repositories
+            services.AddTransient<IWebhookEndpointRepository, WebhookEndpointRepository>();
+            services.AddTransient<IWebhookSubscriptionRepository, WebhookSubscriptionRepository>();
+            services.AddTransient<IWebhookDeliveryRepository, WebhookDeliveryRepository>();
+            services.AddTransient<IWebhookDeliveryAttemptRepository, WebhookDeliveryAttemptRepository>();
         }
     }
 }
