@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace StudioElf.Module.WebhookHub.Repository
 {
@@ -8,23 +10,31 @@ namespace StudioElf.Module.WebhookHub.Repository
     /// </summary>
     /// <remarks>
     /// Reads are always scoped by Oqtane site. Writes require the caller to supply the
-    /// site captured from the ambient platform context.
+    /// site captured from the ambient platform context. All persistence operations are
+    /// asynchronous and honour cancellation.
     /// </remarks>
     public interface IWebhookEventRepository
     {
         /// <summary>
         /// Persists a captured event.
         /// </summary>
-        Models.WebhookEvent AddEvent(Models.WebhookEvent webhookEvent);
+        Task<Models.WebhookEvent> AddEventAsync(
+            Models.WebhookEvent webhookEvent,
+            CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Retrieves a captured event by its unique identity within a site.
         /// </summary>
-        Models.WebhookEvent GetEvent(Guid eventId, int siteId);
+        Task<Models.WebhookEvent> GetEventAsync(
+            Guid eventId,
+            int siteId,
+            CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Retrieves captured events for a site, newest first.
         /// </summary>
-        IEnumerable<Models.WebhookEvent> GetEvents(int siteId);
+        Task<IEnumerable<Models.WebhookEvent>> GetEventsAsync(
+            int siteId,
+            CancellationToken cancellationToken = default);
     }
 }

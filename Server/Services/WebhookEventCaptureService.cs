@@ -50,7 +50,7 @@ namespace StudioElf.Module.WebhookHub.Services
         }
 
         /// <inheritdoc />
-        public Task PublishAsync<TEvent>(
+        public async Task PublishAsync<TEvent>(
             TEvent eventData,
             WebhookEventPublishContext context,
             CancellationToken cancellationToken = default)
@@ -80,7 +80,7 @@ namespace StudioElf.Module.WebhookHub.Services
 
             var envelope = _envelopeFactory.Create(eventData, registration, siteId, context.ModuleId);
 
-            _repository.AddEvent(new Models.WebhookEvent
+            await _repository.AddEventAsync(new Models.WebhookEvent
             {
                 EventId = envelope.EventId,
                 EventType = envelope.EventType,
@@ -89,7 +89,7 @@ namespace StudioElf.Module.WebhookHub.Services
                 ModuleId = envelope.ModuleId,
                 SchemaVersion = envelope.SchemaVersion,
                 Payload = envelope.Payload
-            });
+            }, cancellationToken);
 
             _logger.Log(
                 LogLevel.Information,
@@ -99,8 +99,6 @@ namespace StudioElf.Module.WebhookHub.Services
                 envelope.EventId,
                 envelope.EventType,
                 envelope.SiteId);
-
-            return Task.CompletedTask;
         }
 
         private int ResolveSiteId(string eventType)

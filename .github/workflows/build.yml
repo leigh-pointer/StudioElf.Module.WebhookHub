@@ -1,0 +1,40 @@
+name: build
+
+on:
+  push:
+    branches:
+      - master
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out Webhook Hub
+        uses: actions/checkout@v4
+        with:
+          path: StudioElf.Module.WebhookHub
+
+      - name: Check out Oqtane 11.0.0 framework
+        uses: actions/checkout@v4
+        with:
+          repository: oqtane/oqtane.framework
+          ref: v11.0.0
+          path: oqtane.framework
+
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Build Oqtane framework
+        run: dotnet build oqtane.framework/Oqtane.Server/Oqtane.Server.csproj -c Debug
+
+      - name: Build Webhook Hub
+        run: dotnet build StudioElf.Module.WebhookHub/StudioElf.Module.WebhookHub.slnx -c Debug
+
+      - name: Run tests
+        run: dotnet test StudioElf.Module.WebhookHub/Tests/StudioElf.Module.WebhookHub.Tests.csproj -c Debug --no-build

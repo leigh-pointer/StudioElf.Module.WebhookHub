@@ -2,83 +2,6 @@
   <Folder Name="/Solution Items/">
     <File Path="README.md" />
   </Folder>
-  <Folder Name="/Oqtane/">
-    <Project Path="../oqtane.framework/Oqtane.Client/Oqtane.Client.csproj">
-      <Build Project="false" />
-    </Project>
-    <Project Path="../oqtane.framework/Oqtane.Shared/Oqtane.Shared.csproj">
-      <Build Project="false" />
-    </Project>
-    <Project Path="..\oqtane.framework\Oqtane.Server\Oqtane.Server.csproj">
-      <BuildType Project="Debug" />
-      <Build Solution="Debug|*" Project="false" />
-    </Project>
-  </Folder>
-  <Folder Name="/docs/governance/">
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027-rules-index.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-ai-decision-timeline.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-ai-instruction-discovery.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-authorization.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-caching.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-canonical-framework.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-canonical-validation.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-capability-discovery.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-concurrency-control.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-core-ai-behavior.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-data-identity-remapping.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-data-integrity-boundaries.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-datetime-handling.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-error-handling.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-execution-parity.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-folder-storage-providers.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-framework-data-first.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-javascript-usage.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-localization.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-migrations.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-module-portability.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-multi-module-solution-pattern.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-packaging-and-dependencies.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-repositories.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-runtime-awareness.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-scheduled-jobs.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-site-tasks.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-startup.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-structure-and-boundaries.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-ui-architecture.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-ui-blazorbootstrap.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-ui-construction.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-ui-css-and-styling.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-ui-fluentui.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-ui-mudblazor.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-ui-Radzen.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-ui-sysinfocus.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/027x-ui-validation.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/governance/README.md" />
-  </Folder>
-  <Folder Name="/docs/prompts/">
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/api-controller.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/Authorization.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/caching.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/concurrency.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/create-module-instructions.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/data-integrity.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/datetime.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/diagnostics.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/file-uploads.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/folder-storage-providers.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/javascript-interop.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/localization-opt-in.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/migrations.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/module-settings.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/multi-module-solution.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/README.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/routing-and-navigation.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/scheduled-jobs.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/search-indexing.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/services.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/ui-construction.md" />
-    <File Path="../oqtane-ai-playbook/module-playbook-example/docs/prompts/ui-framework-installation-template.md" />
-  </Folder>
   <Folder Name="/docs/">
     <File Path="docs/deviations.md" />
     <File Path="docs/event-publishing.md" />
@@ -90,6 +13,7 @@
   <Folder Name="/.github/">
     <File Path=".github/module-instructions.md" />
     <File Path=".github/copilot-instructions.md" />
+    <File Path=".github/workflows/build.yml" />
   </Folder>
   <Folder Name="/.amazonq/" />
   <Folder Name="/.amazonq/rules/">

@@ -30,6 +30,10 @@ background processing or administration. Those capabilities belong to later phas
 
 A publishing module must reference only `StudioElf.WebhookHub.Abstractions`.
 
+Referencing the abstractions package supplies contracts only. Publishing at runtime also
+requires the Webhook Hub module to be installed so that an `IWebhookEventPublisher`
+implementation is registered; otherwise dependency injection cannot resolve the publisher.
+
 ## 3. Publishing contract
 
 ```csharp
@@ -112,7 +116,8 @@ published they must not change. Payload schema changes should use a new
 3. The CLR type is resolved through `IWebhookEventRegistry`.
 4. The site is resolved through `ITenantManager.GetAlias()`.
 5. The envelope is created and the payload serialised.
-6. The event is persisted through `IWebhookEventRepository`.
+6. The event is persisted asynchronously through `IWebhookEventRepository`, passing the
+   publisher's cancellation token to `SaveChangesAsync`.
 
 Events are stored in `StudioElfWebhookHubEvent`. Reads are always scoped by `SiteId`.
 The table intentionally stores the envelope and payload only; Phase 2 delivery state

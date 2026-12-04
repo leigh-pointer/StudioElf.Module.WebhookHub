@@ -169,9 +169,9 @@ public class WebhookEventCaptureServiceTests
         await siteTwo.PublishAsync(new RegisteredEvent { Value = 2 });
 
         Assert.Equal(2, repository.Events.Count);
-        Assert.Single(repository.GetEvents(1));
-        Assert.Single(repository.GetEvents(2));
-        Assert.Equal(1, repository.GetEvents(1).Single().SiteId);
-        Assert.Equal(2, repository.GetEvents(2).Single().SiteId);
+        Assert.Single(await repository.GetEventsAsync(1));
+        Assert.Single(await repository.GetEventsAsync(2));
+        Assert.Equal(1, (await repository.GetEventsAsync(1)).Single().SiteId);
+        Assert.Equal(2, (await repository.GetEventsAsync(2)).Single().SiteId);
     }
 }

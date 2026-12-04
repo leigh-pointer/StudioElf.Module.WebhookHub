@@ -3,7 +3,7 @@
 ## Foundation and Event Publishing
 
 **Phase:** 1  
-**Status:** Planned / In Progress  
+**Status:** Complete — baseline recorded 2026-12-04  
 **Project:** StudioElf Webhook Hub  
 **Repository:** [StudioElf.Module.WebhookHub](https://github.com/leigh-pointer/StudioElf.Module.WebhookHub)
 
@@ -79,6 +79,8 @@ Requirements:
 
 The final interface and project placement must be validated against the existing Oqtane solution structure before implementation.
 
+The implemented contract retains this method and adds a `WebhookEventPublishContext` overload so a publishing module can supply its `ModuleId`. Site identity remains Hub-resolved and is never supplied by a publisher.
+
 ### 3.2 Event envelope
 
 Every published event must be represented by a standard envelope.
@@ -140,6 +142,8 @@ Requirements:
 - Persist the event.
 - Return an appropriate result to the publisher.
 
+Persistence must be asynchronous and honour the publisher's cancellation token.
+
 Event capture must not initiate external HTTP delivery.
 
 ### 3.5 Persistence
@@ -190,6 +194,8 @@ await eventPublisher.PublishAsync(
 The example must demonstrate that the publishing module only depends on the abstraction.
 
 It must not reference the Hub's internal services, repositories or persistence implementation.
+
+Phase 1 provides the example as an illustrative class library (`StudioElf.Module.WebhookHubExample`), not as a complete, installable Oqtane module. It demonstrates the publishing contract and the event registration pattern. Publishing at runtime requires the Webhook Hub module to be installed and an `IWebhookEventPublisher` implementation registered; referencing the abstractions package alone supplies contracts only, not a runtime implementation.
 
 ## 4. Oqtane integration requirements
 
@@ -373,6 +379,20 @@ At the end of Phase 1, StudioElf Webhook Hub will have a working event publishin
 Independent Oqtane modules will be able to publish structured events through a reusable contract, and the Hub will be able to receive and persist those events.
 
 This establishes the foundation for Phase 2: reliable asynchronous webhook delivery.
+
+## 11. Phase 1 verification record
+
+**Date:** 2026-12-04  
+**Environment:** Windows 11, .NET SDK 11.0.100, Oqtane 11.0.0
+
+| Check | Result |
+|---|---|
+| `dotnet build StudioElf.Module.WebhookHub.slnx` | Succeeded, 0 warnings, 0 errors |
+| `dotnet test Tests/StudioElf.Module.WebhookHub.Tests.csproj` | 37 passed, 0 failed |
+| Migrations | `01000000_InitializeModule` baseline and `01000001_AddEventTable`; `ReleaseVersions = 1.0.0,1.0.0.1` |
+| Automated build and test workflow | `.github/workflows/build.yml` builds Oqtane `v11.0.0`, the solution and the tests |
+
+Phase 1 status: complete.
 
 ---
 

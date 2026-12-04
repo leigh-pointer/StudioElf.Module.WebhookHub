@@ -1,0 +1,18 @@
+<Project>
+
+  <!--
+    Paths to the Oqtane 11 framework checkout used to compile this module.
+    The default expects the framework source beside this repository:
+
+      <parent>\oqtane.framework
+      <parent>\StudioElf.Module.WebhookHub
+
+    Override on the command line when the framework is elsewhere:
+      dotnet build -p:OqtaneFrameworkPath=C:\src\oqtane.framework
+  -->
+  <PropertyGroup>
+    <OqtaneFrameworkPath Condition="'$(OqtaneFrameworkPath)' == ''">$(MSBuildThisFileDirectory)..\oqtane.framework</OqtaneFrameworkPath>
+    <OqtaneFrameworkBinPath Condition="'$(OqtaneFrameworkBinPath)' == ''">$(OqtaneFrameworkPath)\Oqtane.Server\bin\Debug\net11.0</OqtaneFrameworkBinPath>
+  </PropertyGroup>
+
+</Project>

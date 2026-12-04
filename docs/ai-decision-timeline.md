@@ -127,8 +127,30 @@ Apply an EF Core value converter that re-specifies `DateTimeKind.Utc` on read. W
 
 ---
 
+### 2026-12-04 - Asynchronous publishing contract used synchronous persistence
+
+**Context**
+Phase 1 close-out review of the event publishing implementation.
+
+**Observed Failure**
+`IWebhookEventPublisher.PublishAsync` returned a completed task after synchronous repository persistence. The database write could not be cancelled, and the method was not genuinely asynchronous.
+
+**Incorrect Assumption**
+Returning `Task` from the capture service satisfied the asynchronous contract even when the underlying persistence was synchronous.
+
+**Root Cause**
+The repository exposed `AddEvent` using synchronous `SaveChanges`; the publisher's `Task` signature hid a blocking database operation.
+
+**Correct Pattern**
+Persistence is asynchronous end to end: `AddEventAsync` awaits `SaveChangesAsync(cancellationToken)`, and the capture service awaits it with the publisher's cancellation token. Tests cover cancellation through the persistence path.
+
+**Enforcement Update**
+`IWebhookEventRepository` is async-only. Reviews verify that asynchronous contracts do not wrap synchronous I/O.
+
+---
+
 ## Current Status
 
-_3 decisions recorded._
+_4 decisions recorded._
 
 Entries are binding context, not instructions. Apply the correct pattern in future work.

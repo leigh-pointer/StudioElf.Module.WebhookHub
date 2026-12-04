@@ -7,7 +7,7 @@ StudioElf Webhook Hub is an open-source integration infrastructure project desig
 
 It aims to make it straightforward for Oqtane framework components and independently developed modules to publish business events to external systems without each module having to implement its own webhook infrastructure.
 
-**Project status:** Phase 1 implemented — event publishing and capture. External delivery is not yet implemented.
+**Project status:** Phase 1 complete — event publishing and capture. External delivery is not yet implemented.
 
 ---
 
@@ -99,7 +99,24 @@ The implementation will follow established Oqtane conventions for:
 - Logging and diagnostics.
 - Client and server responsibilities.
 
-The exact supported Oqtane and .NET versions will be documented as the implementation progresses.
+The current supported versions are Oqtane 11.0.0 and .NET 11.0.
+
+## Building and testing
+
+### Prerequisites
+
+- .NET SDK 11.0.
+- Oqtane 11.0.0 framework source checked out beside this repository as `../oqtane.framework` and built in Debug. The module compiles against the assemblies in `oqtane.framework/Oqtane.Server/bin/Debug/net11.0`.
+- If the framework lives elsewhere, override `OqtaneFrameworkPath` or `OqtaneFrameworkBinPath`, for example:
+  `dotnet build StudioElf.Module.WebhookHub.slnx -p:OqtaneFrameworkPath=C:\src\oqtane.framework`.
+- The packaging scripts honour the `OQTANE_FRAMEWORK_PATH` environment variable.
+
+```text
+dotnet build StudioElf.Module.WebhookHub.slnx
+dotnet test Tests/StudioElf.Module.WebhookHub.Tests.csproj
+```
+
+GitHub Actions builds Oqtane `v11.0.0`, the solution and the tests on every push and pull request (`.github/workflows/build.yml`).
 
 ## Project structure
 
@@ -116,7 +133,7 @@ The final solution structure will follow the conventions of the relevant Oqtane 
 
 ### **Current implementation status**
 
-Phase 1 is implemented. See [docs/event-publishing.md](docs/event-publishing.md) for developer documentation.
+Phase 1 is complete. See [docs/event-publishing.md](docs/event-publishing.md) for developer documentation.
 
 **Implemented**
 

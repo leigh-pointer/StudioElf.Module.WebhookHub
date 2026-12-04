@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -74,20 +76,29 @@ internal sealed class FakeWebhookEventRepository : IWebhookEventRepository
 
     public List<WebhookEventEntity> Events { get; } = new();
 
-    public WebhookEventEntity AddEvent(WebhookEventEntity webhookEvent)
+    public Task<WebhookEventEntity> AddEventAsync(
+        WebhookEventEntity webhookEvent,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         webhookEvent.WebhookEventId = ++_nextId;
         Events.Add(webhookEvent);
-        return webhookEvent;
+        return Task.FromResult(webhookEvent);
     }
 
-    public WebhookEventEntity GetEvent(Guid eventId, int siteId) =>
-        Events.FirstOrDefault(item => item.EventId == eventId && item.SiteId == siteId)!;
+    public Task<WebhookEventEntity> GetEventAsync(
+        Guid eventId,
+        int siteId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Events.FirstOrDefault(item => item.EventId == eventId && item.SiteId == siteId)!);
 
-    public IEnumerable<WebhookEventEntity> GetEvents(int siteId) =>
-        Events.Where(item => item.SiteId == siteId)
-            .OrderByDescending(item => item.WebhookEventId)
-            .ToList();
+    public Task<IEnumerable<WebhookEventEntity>> GetEventsAsync(
+        int siteId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IEnumerable<WebhookEventEntity>>(
+            Events.Where(item => item.SiteId == siteId)
+                .OrderByDescending(item => item.WebhookEventId)
+                .ToList());
 }
 
 internal sealed class TestDbContextDependencies : IDBContextDependencies

@@ -1,5 +1,8 @@
 using System;
 using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using StudioElf.Module.WebhookHub.Repository;
@@ -26,12 +29,12 @@ public class WebhookEventRepositoryTests : IDisposable
     }
 
     [Fact]
-    public void AddEvent_PersistsEnvelopeFields()
+    public async Task AddEventAsync_PersistsEnvelopeFields()
     {
         var eventId = Guid.NewGuid();
         var occurredUtc = new DateTime(2026, 12, 4, 9, 30, 0, DateTimeKind.Utc);
 
-        var saved = _repository.AddEvent(new WebhookEventEntity
+        var saved = await _repository.AddEventAsync(new WebhookEventEntity
         {
             EventId = eventId,
             EventType = "contact.created",
@@ -44,7 +47,7 @@ public class WebhookEventRepositoryTests : IDisposable
 
         Assert.True(saved.WebhookEventId > 0);
 
-        var persisted = _repository.GetEvent(eventId, 3);
+        var persisted = await _repository.GetEventAsync(eventId, 3);
         Assert.NotNull(persisted);
         Assert.Equal("contact.created", persisted!.EventType);
         Assert.Equal(occurredUtc, persisted.OccurredUtc);
@@ -56,14 +59,14 @@ public class WebhookEventRepositoryTests : IDisposable
     }
 
     [Fact]
-    public void GetEvents_ReturnsOnlyEventsForRequestedSite()
+    public async Task GetEventsAsync_ReturnsOnlyEventsForRequestedSite()
     {
-        _repository.AddEvent(CreateEvent(1, "site.one"));
-        _repository.AddEvent(CreateEvent(2, "site.two"));
-        _repository.AddEvent(CreateEvent(1, "site.one.again"));
+        await _repository.AddEventAsync(CreateEvent(1, "site.one"));
+        await _repository.AddEventAsync(CreateEvent(2, "site.two"));
+        await _repository.AddEventAsync(CreateEvent(1, "site.one.again"));
 
-        var siteOneEvents = _repository.GetEvents(1);
-        var siteTwoEvents = _repository.GetEvents(2);
+        var siteOneEvents = await _repository.GetEventsAsync(1);
+        var siteTwoEvents = await _repository.GetEventsAsync(2);
 
         Assert.Equal(2, siteOneEvents.Count());
         Assert.Single(siteTwoEvents);
@@ -72,10 +75,10 @@ public class WebhookEventRepositoryTests : IDisposable
     }
 
     [Fact]
-    public void GetEvent_IsScopedBySite()
+    public async Task GetEventAsync_IsScopedBySite()
     {
         var eventId = Guid.NewGuid();
-        _repository.AddEvent(new WebhookEventEntity
+        await _repository.AddEventAsync(new WebhookEventEntity
         {
             EventId = eventId,
             EventType = "contact.created",
@@ -85,27 +88,27 @@ public class WebhookEventRepositoryTests : IDisposable
             Payload = "{}"
         });
 
-        Assert.NotNull(_repository.GetEvent(eventId, 1));
-        Assert.Null(_repository.GetEvent(eventId, 2));
+        Assert.NotNull(await _repository.GetEventAsync(eventId, 1));
+        Assert.Null(await _repository.GetEventAsync(eventId, 2));
     }
 
     [Fact]
-    public void GetEvents_ReturnsNewestFirst()
+    public async Task GetEventsAsync_ReturnsNewestFirst()
     {
-        _repository.AddEvent(CreateEvent(1, "first.event"));
-        _repository.AddEvent(CreateEvent(1, "second.event"));
+        await _repository.AddEventAsync(CreateEvent(1, "first.event"));
+        await _repository.AddEventAsync(CreateEvent(1, "second.event"));
 
-        var events = _repository.GetEvents(1).ToList();
+        var events = (await _repository.GetEventsAsync(1)).ToList();
 
         Assert.Equal("second.event", events[0].EventType);
         Assert.Equal("first.event", events[1].EventType);
     }
 
     [Fact]
-    public void AddEvent_DuplicateEventIdentityIsRejected()
+    public async Task AddEventAsync_DuplicateEventIdentityIsRejected()
     {
         var eventId = Guid.NewGuid();
-        _repository.AddEvent(new WebhookEventEntity
+        await _repository.AddEventAsync(new WebhookEventEntity
         {
             EventId = eventId,
             EventType = "contact.created",
@@ -115,7 +118,7 @@ public class WebhookEventRepositoryTests : IDisposable
             Payload = "{}"
         });
 
-        Assert.Throws<DbUpdateException>(() => _repository.AddEvent(new WebhookEventEntity
+        await Assert.ThrowsAsync<DbUpdateException>(() => _repository.AddEventAsync(new WebhookEventEntity
         {
             EventId = eventId,
             EventType = "contact.duplicated",
@@ -124,6 +127,18 @@ public class WebhookEventRepositoryTests : IDisposable
             SchemaVersion = 1,
             Payload = "{}"
         }));
+    }
+
+    [Fact]
+    public async Task AddEventAsync_ObservesCancellation()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _repository.AddEventAsync(CreateEvent(1, "cancelled.event"), cancellation.Token));
+
+        Assert.Empty(await _repository.GetEventsAsync(1));
     }
 
     private static WebhookEventEntity CreateEvent(int siteId, string eventType)

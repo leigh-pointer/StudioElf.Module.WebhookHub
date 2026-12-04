@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Oqtane.Modules;
 
 namespace StudioElf.Module.WebhookHub.Repository
@@ -18,30 +20,37 @@ namespace StudioElf.Module.WebhookHub.Repository
             _factory = factory;
         }
 
-        public Models.WebhookEvent AddEvent(Models.WebhookEvent webhookEvent)
+        public async Task<Models.WebhookEvent> AddEventAsync(
+            Models.WebhookEvent webhookEvent,
+            CancellationToken cancellationToken = default)
         {
             using var db = _factory.CreateDbContext();
             db.WebhookEvent.Add(webhookEvent);
-            db.SaveChanges();
+            await db.SaveChangesAsync(cancellationToken);
             return webhookEvent;
         }
 
-        public Models.WebhookEvent GetEvent(Guid eventId, int siteId)
+        public async Task<Models.WebhookEvent> GetEventAsync(
+            Guid eventId,
+            int siteId,
+            CancellationToken cancellationToken = default)
         {
             using var db = _factory.CreateDbContext();
-            return db.WebhookEvent
+            return await db.WebhookEvent
                 .AsNoTracking()
-                .FirstOrDefault(item => item.EventId == eventId && item.SiteId == siteId);
+                .FirstOrDefaultAsync(item => item.EventId == eventId && item.SiteId == siteId, cancellationToken);
         }
 
-        public IEnumerable<Models.WebhookEvent> GetEvents(int siteId)
+        public async Task<IEnumerable<Models.WebhookEvent>> GetEventsAsync(
+            int siteId,
+            CancellationToken cancellationToken = default)
         {
             using var db = _factory.CreateDbContext();
-            return db.WebhookEvent
+            return await db.WebhookEvent
                 .Where(item => item.SiteId == siteId)
                 .OrderByDescending(item => item.WebhookEventId)
                 .AsNoTracking()
-                .ToList();
+                .ToListAsync(cancellationToken);
         }
     }
 }
