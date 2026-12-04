@@ -103,13 +103,32 @@ The exact supported Oqtane and .NET versions will be documented as the implement
 
 The intended solution separates the reusable abstractions from the Oqtane module implementation.
 
-| Project | Responsibility |
-|---|---|
-| `StudioElf.WebhookHub.Abstractions` | Event contracts and publishing abstractions |
-| `StudioElf.Module.WebhookHub` | Oqtane module and Hub implementation |
-| `StudioElf.Module.WebhookHubExample` | Example demonstrating independent event publishing |
+| Project                              | Responsibility                                     | Status  |
+| ------------------------------------ | -------------------------------------------------- | ------- |
+| `StudioElf.WebhookHub.Abstractions`  | Event contracts and publishing abstractions        | Planned |
+| `StudioElf.Module.WebhookHub`        | Oqtane module and Hub implementation               | Development |
+| `StudioElf.Module.WebhookHubExample` | Example demonstrating independent event publishing | Planned |
 
 The final solution structure will follow the conventions of the relevant Oqtane module template.
+
+### **Project status**
+
+Early development
+
+StudioElf Webhook Hub is currently in its foundation stage. The architecture and development roadmap are being established, with implementation progressing incrementally.
+
+### **Planned capabilities**
+
+- Independent event publishing contract for Oqtane modules.
+- Centralised event registration and management.
+- Persistent event outbox.
+- Asynchronous webhook delivery.
+- Configurable endpoint subscriptions.
+- Retry policies and delivery tracking.
+- HMAC request signing and endpoint security.
+- Administration dashboard and diagnostics.
+- Developer SDK and integration examples.
+
 
 ## Development roadmap
 
