@@ -1,0 +1,16 @@
+<Solution>
+  <Project Path="..\oqtane.framework\Oqtane.Server\Oqtane.Server.csproj" DefaultStartup="true">
+    <BuildType Project="Debug" />
+    <Build Solution="Debug|*" Project="false" />
+  </Project>
+  <Project Path="Client\StudioElf.Module.WebhookHub.Client.csproj" />
+  <Project Path="Server\StudioElf.Module.WebhookHub.Server.csproj" />
+  <Project Path="Shared\StudioElf.Module.WebhookHub.Shared.csproj" />
+  <Project Path="Package\StudioElf.Module.WebhookHub.Package.csproj" />
+  <Project Path="../oqtane.framework/Oqtane.Client/Oqtane.Client.csproj">
+    <Build Project="false" />
+  </Project>
+  <Project Path="../oqtane.framework/Oqtane.Shared/Oqtane.Shared.csproj">
+    <Build Project="false" />
+  </Project>
+</Solution>
