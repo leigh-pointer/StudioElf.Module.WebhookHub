@@ -56,6 +56,7 @@ namespace StudioElf.Module.WebhookHub.Repository
             endpoint.ToTable(ActiveDatabase.RewriteName("StudioElfWebhookHubEndpoint"));
             endpoint.Property(item => item.Name).HasMaxLength(200);
             endpoint.Property(item => item.Url).HasMaxLength(2000);
+            endpoint.Property(item => item.ProtectedSecret).HasMaxLength(4000);
             endpoint.HasIndex(item => item.SiteId)
                 .HasDatabaseName("IX_StudioElfWebhookHubEndpoint_SiteId");
 
@@ -76,6 +77,7 @@ namespace StudioElf.Module.WebhookHub.Repository
             delivery.ToTable(ActiveDatabase.RewriteName("StudioElfWebhookHubDelivery"));
             delivery.Property(item => item.DestinationUrl).HasMaxLength(2000);
             delivery.Property(item => item.LastError).HasMaxLength(4000);
+            delivery.Property(item => item.LastFailureCategory).HasMaxLength(50);
             delivery.Property(item => item.NextAttemptUtc).HasConversion(_utcConverter);
             delivery.Property(item => item.LastAttemptUtc).HasConversion(_nullableUtcConverter);
             delivery.Property(item => item.CompletedUtc).HasConversion(_nullableUtcConverter);
@@ -91,6 +93,7 @@ namespace StudioElf.Module.WebhookHub.Repository
             var attempt = builder.Entity<Models.WebhookDeliveryAttempt>();
             attempt.ToTable(ActiveDatabase.RewriteName("StudioElfWebhookHubDeliveryAttempt"));
             attempt.Property(item => item.Error).HasMaxLength(4000);
+            attempt.Property(item => item.FailureCategory).HasMaxLength(50);
             attempt.Property(item => item.StartedUtc).HasConversion(_utcConverter);
             attempt.Property(item => item.CompletedUtc).HasConversion(_nullableUtcConverter);
             attempt.HasOne<Models.WebhookDelivery>()

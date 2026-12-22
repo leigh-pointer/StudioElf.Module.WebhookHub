@@ -59,5 +59,11 @@ namespace StudioElf.Module.WebhookHub.Models
         /// </summary>
         [MaxLength(4000)]
         public string Error { get; set; }
+
+        /// <summary>
+        /// Sanitised failure category, when the attempt failed.
+        /// </summary>
+        [MaxLength(50)]
+        public string FailureCategory { get; set; }
     }
 }

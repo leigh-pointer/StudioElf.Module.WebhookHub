@@ -15,3 +15,8 @@
     white-space: nowrap;
     font-size: 0.85rem;
 }
+
+.wh-admin .wh-secret {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.85rem;
+}

@@ -164,7 +164,7 @@ Oqtane has a general system-event mechanism with rich payloads.
 The only event mechanism is `SyncManager.EntityChanged` delivered to `IEventSubscriber` implementations. It is synchronous and in-process, carries a thin `SyncEvent` (entity name/id, action, tenant/site), is raised only by explicit `AddSyncEvent` calls, and does not store Create/Update/Delete events.
 
 **Correct Pattern**
-A Hub `IEventSubscriber` in the `*.Server.Oqtane` assembly is auto-discovered. Capture `Create`, `Update`, `Delete`, `Login`, `Logout` and `Download`; ignore `Refresh` and `Reload` and events without a valid site. Persist a reference-only `oqtane.entity.changed` event immediately, and deliver later through the Phase 2 outbox. Never perform external HTTP delivery inside the handler.
+A Hub `IEventSubscriber` in the `*.Server.Oqtane` assembly is auto-discovered. Capture `Create`, `Update`, `Delete`, `Login`, `Logout` and `Download`; ignore `Refresh` and `Reload` and events without a valid site. Persist a reference-only `oqtane.entity.changed` event immediately, and deliver later through the existing durable delivery pipeline. Never perform external HTTP delivery inside the handler.
 
 **Enforcement Update**
 Recorded in `docs/oqtane-framework-events.md`. Phase 2 roadmap includes the capture bridge. No runtime code was added in this change.

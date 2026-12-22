@@ -7,11 +7,12 @@ using Oqtane.Shared;
 using StudioElf.Module.WebhookHub.Enums;
 using StudioElf.Module.WebhookHub.Models;
 using StudioElf.Module.WebhookHub.Repository;
+using StudioElf.Module.WebhookHub.Security;
 
 namespace StudioElf.Module.WebhookHub.Delivery
 {
     /// <summary>
-    /// Claims eligible deliveries, performs controlled HTTP delivery, classifies
+    /// Claims eligible deliveries, performs signed controlled HTTP delivery, classifies
     /// results and schedules retries according to the retry policy.
     /// </summary>
     public class WebhookDeliveryProcessor : IWebhookDeliveryProcessor
@@ -24,6 +25,7 @@ namespace StudioElf.Module.WebhookHub.Delivery
         private readonly IWebhookEndpointRepository _endpoints;
         private readonly IWebhookDeliveryAttemptRepository _attempts;
         private readonly IWebhookHttpTransport _transport;
+        private readonly IWebhookSecretProtector _secretProtector;
         private readonly WebhookRetryPolicy _retryPolicy;
         private readonly ILogManager _logger;
         private readonly TimeProvider _timeProvider;
@@ -36,6 +38,7 @@ namespace StudioElf.Module.WebhookHub.Delivery
             IWebhookEndpointRepository endpoints,
             IWebhookDeliveryAttemptRepository attempts,
             IWebhookHttpTransport transport,
+            IWebhookSecretProtector secretProtector,
             WebhookRetryPolicy retryPolicy,
             ILogManager logger,
             TimeProvider timeProvider,
@@ -47,6 +50,7 @@ namespace StudioElf.Module.WebhookHub.Delivery
             _endpoints = endpoints;
             _attempts = attempts;
             _transport = transport;
+            _secretProtector = secretProtector;
             _retryPolicy = retryPolicy;
             _logger = logger;
             _timeProvider = timeProvider;
@@ -110,30 +114,82 @@ namespace StudioElf.Module.WebhookHub.Delivery
 
             if (webhookEvent == null)
             {
-                var missingResult = WebhookHttpResult.Failure(
-                    null,
-                    "Event not found for originating site.",
-                    isPermanentFailure: true);
-
-                await CompleteAttemptAsync(
+                await FailPermanentAsync(
                     delivery,
                     leaseId,
                     attemptNumber,
                     startedUtc,
-                    startedUtc,
-                    missingResult,
-                    WebhookDeliveryStatus.Failed,
-                    delivery.NextAttemptUtc,
+                    "Event not found for originating site.",
+                    WebhookFailureCategories.Configuration,
                     cancellationToken);
                 return;
             }
 
-            var timeoutSeconds = await ResolveTimeoutSecondsAsync(delivery, cancellationToken);
+            var endpoint = await ResolveEndpointAsync(delivery, cancellationToken);
+            if (endpoint == null)
+            {
+                await FailPermanentAsync(
+                    delivery,
+                    leaseId,
+                    attemptNumber,
+                    startedUtc,
+                    "Endpoint not found for delivery.",
+                    WebhookFailureCategories.Configuration,
+                    cancellationToken);
+                return;
+            }
+
+            if (string.IsNullOrEmpty(endpoint.ProtectedSecret))
+            {
+                await FailPermanentAsync(
+                    delivery,
+                    leaseId,
+                    attemptNumber,
+                    startedUtc,
+                    "Endpoint secret is not configured.",
+                    WebhookFailureCategories.Configuration,
+                    cancellationToken);
+                return;
+            }
+
+            string signingSecret;
+            try
+            {
+                signingSecret = _secretProtector.Unprotect(endpoint.ProtectedSecret);
+            }
+            catch (Exception exception)
+            {
+                _logger.Log(
+                    LogLevel.Error,
+                    this,
+                    LogFunction.Security,
+                    exception,
+                    "Webhook endpoint secret could not be decrypted {WebhookDeliveryId} {WebhookEndpointId}",
+                    delivery.WebhookDeliveryId,
+                    endpoint.WebhookEndpointId);
+
+                await FailPermanentAsync(
+                    delivery,
+                    leaseId,
+                    attemptNumber,
+                    startedUtc,
+                    "Endpoint secret could not be decrypted.",
+                    WebhookFailureCategories.Security,
+                    cancellationToken);
+                return;
+            }
+
+            var timeoutSeconds = ResolveTimeoutSeconds(endpoint);
 
             WebhookHttpResult result;
             try
             {
-                result = await _transport.SendAsync(webhookEvent, delivery, timeoutSeconds, cancellationToken);
+                result = await _transport.SendAsync(
+                    webhookEvent,
+                    delivery,
+                    timeoutSeconds,
+                    signingSecret,
+                    cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -149,7 +205,10 @@ namespace StudioElf.Module.WebhookHub.Delivery
                     "Webhook delivery transport failed {WebhookDeliveryId}",
                     delivery.WebhookDeliveryId);
 
-                result = WebhookHttpResult.Failure(null, "Unexpected delivery transport error.");
+                result = WebhookHttpResult.Failure(
+                    null,
+                    "Unexpected delivery transport error.",
+                    WebhookFailureCategories.Unexpected);
             }
 
             var completedUtc = _timeProvider.GetUtcNow().UtcDateTime;
@@ -195,6 +254,34 @@ namespace StudioElf.Module.WebhookHub.Delivery
                 cancellationToken);
         }
 
+        private async Task FailPermanentAsync(
+            WebhookDelivery delivery,
+            Guid leaseId,
+            int attemptNumber,
+            DateTime startedUtc,
+            string message,
+            string failureCategory,
+            CancellationToken cancellationToken)
+        {
+            var completedUtc = _timeProvider.GetUtcNow().UtcDateTime;
+            var result = WebhookHttpResult.Failure(
+                null,
+                message,
+                failureCategory,
+                isPermanentFailure: true);
+
+            await CompleteAttemptAsync(
+                delivery,
+                leaseId,
+                attemptNumber,
+                startedUtc,
+                completedUtc,
+                result,
+                WebhookDeliveryStatus.Failed,
+                delivery.NextAttemptUtc,
+                cancellationToken);
+        }
+
         private async Task CompleteAttemptAsync(
             WebhookDelivery delivery,
             Guid leaseId,
@@ -214,6 +301,7 @@ namespace StudioElf.Module.WebhookHub.Delivery
                 status,
                 result.StatusCode,
                 result.Error,
+                result.FailureCategory,
                 completedUtc,
                 completedUtcValue,
                 nextAttemptUtc,
@@ -260,7 +348,8 @@ namespace StudioElf.Module.WebhookHub.Delivery
                     DurationMilliseconds = duration,
                     HttpStatusCode = result.StatusCode,
                     Success = success,
-                    Error = result.Error
+                    Error = result.Error,
+                    FailureCategory = result.FailureCategory
                 }, cancellationToken);
             }
             catch (Exception exception)
@@ -290,7 +379,11 @@ namespace StudioElf.Module.WebhookHub.Delivery
             {
                 var now = _timeProvider.GetUtcNow().UtcDateTime;
                 var attemptNumber = delivery.AttemptCount + 1;
-                var result = WebhookHttpResult.Failure(null, error, isPermanentFailure: true);
+                var result = WebhookHttpResult.Failure(
+                    null,
+                    error,
+                    WebhookFailureCategories.Unexpected,
+                    isPermanentFailure: true);
 
                 await CompleteAttemptAsync(
                     delivery,
@@ -315,11 +408,10 @@ namespace StudioElf.Module.WebhookHub.Delivery
             }
         }
 
-        private async Task<int> ResolveTimeoutSecondsAsync(
+        private async Task<WebhookEndpoint> ResolveEndpointAsync(
             WebhookDelivery delivery,
             CancellationToken cancellationToken)
         {
-            var defaultTimeout = Math.Clamp(_options.DefaultTimeoutSeconds, 1, _maxTimeoutSeconds);
             var subscription = await _subscriptions.GetSubscriptionAsync(
                 delivery.WebhookSubscriptionId,
                 delivery.SiteId,
@@ -327,17 +419,20 @@ namespace StudioElf.Module.WebhookHub.Delivery
 
             if (subscription == null)
             {
-                return defaultTimeout;
+                return null;
             }
 
-            var endpoint = await _endpoints.GetEndpointAsync(
+            return await _endpoints.GetEndpointAsync(
                 subscription.WebhookEndpointId,
                 delivery.SiteId,
                 cancellationToken);
+        }
 
+        private int ResolveTimeoutSeconds(WebhookEndpoint endpoint)
+        {
             if (endpoint == null || endpoint.TimeoutSeconds <= 0)
             {
-                return defaultTimeout;
+                return Math.Clamp(_options.DefaultTimeoutSeconds, 1, _maxTimeoutSeconds);
             }
 
             return Math.Clamp(endpoint.TimeoutSeconds, 1, _maxTimeoutSeconds);

@@ -11,12 +11,14 @@ namespace StudioElf.Module.WebhookHub.Delivery
     public interface IWebhookHttpTransport
     {
         /// <summary>
-        /// Sends the persisted event envelope for a claimed delivery.
+        /// Sends the persisted event envelope for a claimed delivery, signed with the
+        /// endpoint signing secret.
         /// </summary>
         Task<WebhookHttpResult> SendAsync(
             WebhookEvent webhookEvent,
             WebhookDelivery delivery,
             int timeoutSeconds,
+            string signingSecret,
             CancellationToken cancellationToken = default);
     }
 
@@ -30,6 +32,11 @@ namespace StudioElf.Module.WebhookHub.Delivery
         public int? StatusCode { get; init; }
 
         public string Error { get; init; }
+
+        /// <summary>
+        /// Sanitised failure category, when the attempt failed.
+        /// </summary>
+        public string FailureCategory { get; init; }
 
         /// <summary>
         /// True when the failure must not be retried (for example an invalid or
@@ -51,12 +58,14 @@ namespace StudioElf.Module.WebhookHub.Delivery
         public static WebhookHttpResult Failure(
             int? statusCode,
             string error,
+            string failureCategory = WebhookFailureCategories.Unexpected,
             bool isPermanentFailure = false,
             DateTime? retryAfterUtc = null) => new()
         {
             Succeeded = false,
             StatusCode = statusCode,
             Error = error,
+            FailureCategory = failureCategory,
             IsPermanentFailure = isPermanentFailure,
             RetryAfterUtc = retryAfterUtc
         };

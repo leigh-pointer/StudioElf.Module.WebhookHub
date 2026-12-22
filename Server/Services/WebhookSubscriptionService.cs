@@ -11,6 +11,7 @@ using Oqtane.Security;
 using Oqtane.Shared;
 using StudioElf.Module.WebhookHub.Events;
 using StudioElf.Module.WebhookHub.Repository;
+using StudioElf.Module.WebhookHub.Security;
 
 namespace StudioElf.Module.WebhookHub.Services
 {
@@ -95,9 +96,9 @@ namespace StudioElf.Module.WebhookHub.Services
             int moduleId,
             CancellationToken cancellationToken = default)
         {
-            if (!IsAuthorized(moduleId, PermissionNames.Edit))
+            if (!IsAuthorized(moduleId, WebhookHubPermissions.ManageSubscriptions))
             {
-                _logger.Log(LogLevel.Error, this, LogFunction.Security, "Unauthorized Webhook Subscription Add Attempt {ModuleId}", moduleId);
+                _logger.Log(_alias.SiteId, LogLevel.Error, this, LogFunction.Security, "Unauthorized Webhook Subscription Add Attempt {ModuleId}", moduleId);
                 return null;
             }
 
@@ -117,9 +118,9 @@ namespace StudioElf.Module.WebhookHub.Services
             int moduleId,
             CancellationToken cancellationToken = default)
         {
-            if (!IsAuthorized(moduleId, PermissionNames.Edit))
+            if (!IsAuthorized(moduleId, WebhookHubPermissions.ManageSubscriptions))
             {
-                _logger.Log(LogLevel.Error, this, LogFunction.Security, "Unauthorized Webhook Subscription Update Attempt {ModuleId}", moduleId);
+                _logger.Log(_alias.SiteId, LogLevel.Error, this, LogFunction.Security, "Unauthorized Webhook Subscription Update Attempt {ModuleId}", moduleId);
                 return null;
             }
 
@@ -149,9 +150,9 @@ namespace StudioElf.Module.WebhookHub.Services
             int moduleId,
             CancellationToken cancellationToken = default)
         {
-            if (!IsAuthorized(moduleId, PermissionNames.Edit))
+            if (!IsAuthorized(moduleId, WebhookHubPermissions.ManageSubscriptions))
             {
-                _logger.Log(LogLevel.Error, this, LogFunction.Security, "Unauthorized Webhook Subscription Delete Attempt {WebhookSubscriptionId} {ModuleId}", webhookSubscriptionId, moduleId);
+                _logger.Log(_alias.SiteId, LogLevel.Error, this, LogFunction.Security, "Unauthorized Webhook Subscription Delete Attempt {WebhookSubscriptionId} {ModuleId}", webhookSubscriptionId, moduleId);
                 return;
             }
 
@@ -159,14 +160,14 @@ namespace StudioElf.Module.WebhookHub.Services
             _logger.Log(LogLevel.Information, this, LogFunction.Delete, "Webhook Subscription Deleted {WebhookSubscriptionId} {SiteId}", webhookSubscriptionId, _alias.SiteId);
         }
 
-        private bool IsAuthorized(int moduleId, string permissionName)
+        private bool IsAuthorized(int moduleId, string capability)
         {
-            return _userPermissions.IsAuthorized(
+            return WebhookHubAuthorization.IsAuthorized(
+                _userPermissions,
                 _accessor.HttpContext.User,
                 _alias.SiteId,
-                EntityNames.Module,
                 moduleId,
-                permissionName);
+                capability);
         }
 
         private async Task<bool> ValidateAsync(

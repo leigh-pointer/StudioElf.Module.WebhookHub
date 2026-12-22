@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.Json.Serialization;
 using Oqtane.Models;
 
 namespace StudioElf.Module.WebhookHub.Models
@@ -39,5 +40,18 @@ namespace StudioElf.Module.WebhookHub.Models
         /// HTTP request timeout in seconds.
         /// </summary>
         public int TimeoutSeconds { get; set; }
+
+        /// <summary>
+        /// Data Protection protected endpoint secret. Never serialized to clients.
+        /// </summary>
+        [JsonIgnore]
+        [MaxLength(4000)]
+        public string ProtectedSecret { get; set; }
+
+        /// <summary>
+        /// Indicates whether an endpoint secret has been generated.
+        /// </summary>
+        [NotMapped]
+        public bool HasSecret => !string.IsNullOrEmpty(ProtectedSecret);
     }
 }

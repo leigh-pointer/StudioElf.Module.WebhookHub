@@ -27,7 +27,7 @@ namespace StudioElf.Module.WebhookHub.Controllers
 
         // GET: api/<controller>?moduleid=x
         [HttpGet]
-        [Authorize(Policy = PolicyNames.ViewModule)]
+        [Authorize]
         public async Task<IEnumerable<Models.WebhookSubscription>> Get(string moduleid)
         {
             if (int.TryParse(moduleid, out var moduleId) && IsAuthorizedEntityId(EntityNames.Module, moduleId))
@@ -42,7 +42,7 @@ namespace StudioElf.Module.WebhookHub.Controllers
 
         // GET: api/<controller>/events?moduleid=x
         [HttpGet("events")]
-        [Authorize(Policy = PolicyNames.ViewModule)]
+        [Authorize]
         public async Task<IEnumerable<string>> GetRegisteredEventTypes(string moduleid)
         {
             if (int.TryParse(moduleid, out var moduleId) && IsAuthorizedEntityId(EntityNames.Module, moduleId))
@@ -57,7 +57,7 @@ namespace StudioElf.Module.WebhookHub.Controllers
 
         // GET api/<controller>/5/6
         [HttpGet("{id}/{moduleid}")]
-        [Authorize(Policy = PolicyNames.ViewModule)]
+        [Authorize]
         public async Task<Models.WebhookSubscription> Get(int id, int moduleid)
         {
             if (!IsAuthorizedEntityId(EntityNames.Module, moduleid))
@@ -78,7 +78,7 @@ namespace StudioElf.Module.WebhookHub.Controllers
 
         // POST api/<controller>?moduleid=x
         [HttpPost]
-        [Authorize(Policy = PolicyNames.EditModule)]
+        [Authorize]
         public async Task<Models.WebhookSubscription> Post([FromBody] Models.WebhookSubscription subscription, string moduleid)
         {
             if (subscription != null
@@ -102,7 +102,7 @@ namespace StudioElf.Module.WebhookHub.Controllers
 
         // PUT api/<controller>/5?moduleid=x
         [HttpPut("{id}")]
-        [Authorize(Policy = PolicyNames.EditModule)]
+        [Authorize]
         public async Task<Models.WebhookSubscription> Put(int id, [FromBody] Models.WebhookSubscription subscription, string moduleid)
         {
             if (subscription != null
@@ -127,7 +127,7 @@ namespace StudioElf.Module.WebhookHub.Controllers
 
         // DELETE api/<controller>/5/6
         [HttpDelete("{id}/{moduleid}")]
-        [Authorize(Policy = PolicyNames.EditModule)]
+        [Authorize]
         public async Task Delete(int id, int moduleid)
         {
             if (IsAuthorizedEntityId(EntityNames.Module, moduleid))

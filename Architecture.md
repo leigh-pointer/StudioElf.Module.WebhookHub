@@ -2,20 +2,34 @@
 
 ## 1. Overview
 
-StudioElf Webhook Hub is an independent open-source project intended to provide reusable event publishing and webhook delivery infrastructure for the Oqtane modular application platform.
+StudioElf Webhook Hub is an independent open-source project that provides reusable event
+publishing and webhook delivery infrastructure for the Oqtane modular application
+platform.
 
-The architecture separates the publication of events from their processing and delivery to external systems.
+The architecture separates the publication of events from their processing and delivery to
+external systems.
 
 The central principle is:
 
 **Modules publish events. The Hub manages delivery.**
 
-An Oqtane module should be able to publish an event without needing to know which external systems consume it, how endpoints are configured, or how delivery is managed.
+An Oqtane module can publish an event without needing to know which external systems
+consume it, how endpoints are configured or how delivery is managed. Webhook Hub manages
+those responsibilities.
 
-Webhook Hub provides the infrastructure to manage those responsibilities.
+**Document status:** As-built architecture for Phases 1 to 3
+**Implementation status:** Phases 1 to 3 complete (2026-12-22). Publishing, capture,
+durable delivery, retry and recovery, HMAC signing, protected secrets, destination
+security, capability permissions, diagnostics and manual retry are implemented. Native
+Oqtane event integration, Phase 4 developer experience and Phase 5 advanced capabilities
+remain planned.
 
-**Document status:** Target architecture; Phase 1 complete  
-**Implementation status:** Phase 1 complete (2026-12-04); Phase 2 complete (2026-12-22): endpoints, subscriptions, durable deliveries, background HTTP delivery, retry and recovery, attempt history and basic administration UI. Native Oqtane event integration and Phase 3 security controls remain planned.
+Related documentation:
+
+- [docs/event-publishing.md](docs/event-publishing.md)
+- [docs/security.md](docs/security.md)
+- [docs/hmac-verification.md](docs/hmac-verification.md)
+- [docs/oqtane-framework-events.md](docs/oqtane-framework-events.md)
 
 ## 2. Architectural objectives
 
@@ -38,44 +52,41 @@ The solution is divided into three principal responsibilities.
 
 ### 3.1 Event publishing
 
-The publishing layer provides the contract through which modules publish events.
+The publishing layer provides the contract through which modules publish events. It is
+deliberately independent of the Webhook Hub implementation.
 
-It is deliberately independent of the Webhook Hub implementation.
+A publishing module only needs to understand:
 
-A publishing module should only need to understand:
-
-- The publishing abstraction.
+- The publishing abstraction (`StudioElf.WebhookHub.Abstractions`).
 - The event it wants to publish.
 - The expected event payload.
 
-It should not need references to endpoint management, HTTP delivery, retry policies or Hub administration.
+It does not need references to endpoint management, HTTP delivery, retry policies,
+signing secrets or Hub administration.
 
 ### 3.2 Event processing
 
-The Hub receives published events and manages their processing.
-
-Responsibilities include:
+The Hub receives published events and manages their processing. Responsibilities include:
 
 - Event registration and identification.
 - Event envelope creation.
 - Site context association.
 - Event persistence.
 - Subscription matching.
-- Scheduling delivery work.
+- Delivery record creation.
 
 ### 3.3 External delivery
 
-The delivery layer is responsible for communicating with subscribed external systems.
+The delivery layer communicates with subscribed external systems. Responsibilities include:
 
-Responsibilities include:
-
-- HTTP request construction.
-- Request signing and authentication.
-- Delivery timeouts.
-- Retry policies.
-- Delivery status.
-- Response handling.
-- Diagnostics and audit history.
+- Lease-based claim and processing.
+- HTTP request construction and timeout control.
+- HMAC-SHA256 request signing.
+- Destination validation.
+- Response classification.
+- Bounded exponential backoff and Retry-After handling.
+- Delivery status and attempt history.
+- Diagnostics and sanitised error categories.
 
 ## 4. Conceptual architecture
 
@@ -84,61 +95,52 @@ Responsibilities include:
 |          Oqtane Platform             |
 |                                      |
 |  Framework Events    Module Events   |
-|          |                 |         |
-+----------+-----------------+---------+
-           |
-           v
+|  (planned bridge)     (publisher)    |
++------------------+-------------------+
+                   |
+                   v
 +--------------------------------------+
 |       Event Publishing Contract      |
-|                                      |
 |       IWebhookEventPublisher         |
 +------------------+-------------------+
                    |
                    v
 +--------------------------------------+
-|          Webhook Hub                |
-|                                      |
-|  Event Registry                      |
-|  Event Capture                       |
-|  Event Envelope                      |
-|                                      |
+|          Webhook Hub                 |
+|  Event Registry | Event Capture      |
+|  Event Envelope | Subscription Match |
 +------------------+-------------------+
                    |
                    v
 +--------------------------------------+
-|          Persistent Outbox           |
-|                                      |
-|  Pending Events                      |
-|  Processing State                    |
-|  Delivery Attempts                   |
+|  Durable Event Store and Delivery    |
+|  Queue (Hub database)                |
+|  Events | Deliveries | Attempts       |
 +------------------+-------------------+
                    |
                    v
 +--------------------------------------+
-|          Delivery Engine             |
-|                                      |
-|  Subscription Matching               |
-|  Endpoint Validation                 |
-|  Request Signing                     |
-|  Retry Management                    |
+|          Delivery Worker             |
+|  Claim + Lease | Signing | Timeout   |
+|  Retry Policy  | Attempt History     |
+|  Destination Policy + DNS Pin         |
 +------------------+-------------------+
                    |
                    v
 +--------------------------------------+
 |          External Systems            |
-|                                      |
-|  CRM       ERP       Automation      |
-|  APIs       Services  Applications   |
+|  CRM | ERP | Automation | APIs       |
 +--------------------------------------+
 ```
 
-This represents the intended architecture. Individual components will be introduced incrementally as the project develops.
+The durable queue is persisted in the Hub database. It is not a transactional outbox with
+the originating module's business transaction: atomicity between a publisher's business
+operation and Hub event capture is not guaranteed. Captured events and their initial
+delivery records are persisted atomically within the Hub database.
 
 ## 5. Event publishing contract
 
-The publishing abstraction is a critical architectural boundary.
-
-The proposed contract is:
+The contract lives in `StudioElf.WebhookHub.Abstractions`:
 
 ```csharp
 public interface IWebhookEventPublisher
@@ -147,200 +149,201 @@ public interface IWebhookEventPublisher
         TEvent eventData,
         CancellationToken cancellationToken = default)
         where TEvent : class;
+
+    Task PublishAsync<TEvent>(
+        TEvent eventData,
+        WebhookEventPublishContext context,
+        CancellationToken cancellationToken = default)
+        where TEvent : class;
 }
 ```
 
-The contract should remain independent of the Hub's internal implementation.
+The optional context carries `ModuleId`. The originating site is never supplied by a
+publisher; the Hub resolves it from the ambient Oqtane site context.
 
-It must not expose:
-
-- HTTP endpoint configuration.
-- Authentication implementation.
-- Delivery engine dependencies.
-- Persistence implementation.
-- Administration functionality.
-
-This allows publishers to remain independent and provides flexibility for alternative event consumers or future infrastructure.
+The contract does not expose HTTP endpoint configuration, authentication implementation,
+delivery engine dependencies, persistence implementation or administration functionality.
 
 ## 6. Event envelope
 
-Published events will be represented by a standard envelope.
-
-The proposed envelope contains:
+Every published event is represented by a standard envelope:
 
 | Property | Description |
 |---|---|
-| EventId | Unique identifier for the event |
-| EventType | Registered event type |
+| EventId | Unique GUID for the event |
+| EventType | Registered event type name |
 | OccurredUtc | UTC timestamp of the original event |
 | SiteId | Originating Oqtane site |
 | ModuleId | Originating module, where applicable |
-| SchemaVersion | Version of the event payload |
-| Payload | Event-specific data |
+| SchemaVersion | Payload schema version |
+| Payload | Event-specific JSON data (camel-case properties) |
 
-The envelope provides a consistent structure regardless of the originating module.
-
-Event payloads should be serialisable, versionable and independent of internal module database entities.
+Payloads are serialisable, versionable and independent of internal module database
+entities. `OccurredUtc` is stored and materialised as UTC.
 
 ## 7. Event registration
 
-The Hub will maintain an event registry describing the event types it can process.
+The Hub maintains an event registry (`IWebhookEventRegistry`).
 
-Registration will provide a foundation for:
+- Modules register event types explicitly with `WebhookEventRegistration` descriptors
+  added to the application service collection during module startup.
+- The Hub registry consumes descriptors at startup and provides lookup by payload CLR type
+  and by event type name.
+- Duplicate payload types or duplicate event type names throw deterministically.
+- Event type names are stable identifiers. Payload changes use a new schema version.
+- Registered event types are exposed in subscription administration.
 
-- Event discovery.
-- Subscription configuration.
-- Event type validation.
-- Developer documentation.
-- Future administration functionality.
+## 8. Persistence
 
-The registry should distinguish between an event's technical identifier and its human-readable description.
+Persistence follows Oqtane module conventions using EF Core and a module
+`DbContext` with provider-agnostic migrations.
 
-## 8. Persistence and outbox
+| Table | Purpose |
+|---|---|
+| `StudioElfWebhookHub` | Template module instance record |
+| `StudioElfWebhookHubEvent` | Captured event envelope and JSON payload |
+| `StudioElfWebhookHubEndpoint` | Site-scoped destination, timeout, enabled state and protected secret |
+| `StudioElfWebhookHubSubscription` | Site-scoped association of registered event type to endpoint |
+| `StudioElfWebhookHubDelivery` | One event scheduled for one subscription, with status, attempts, lease and diagnostics |
+| `StudioElfWebhookHubDeliveryAttempt` | Individual attempt history with status, duration, failure category and sanitised error |
 
-The intended delivery architecture uses a persistent event outbox.
+Key constraints:
 
-Events must not depend on in-memory collections as their authoritative storage.
+- Unique `(SiteId, WebhookEndpointId, EventType)` on subscriptions.
+- Unique `(EventId, WebhookSubscriptionId)` on deliveries.
+- Index on `(Status, NextAttemptUtc)` for worker claiming.
+- Every administrative read and write is scoped by the ambient site.
 
-The outbox will retain:
-
-- Event identity and type.
-- Originating site.
-- Event payload.
-- Creation timestamp.
-- Processing status.
-- Delivery attempts.
-- Next scheduled attempt.
-- Last delivery error.
-
-The outbox provides durability across application restarts and enables asynchronous delivery.
-
-The persistence implementation will follow Oqtane conventions and must respect site-level data boundaries.
+Migrations: `01.00.00.00` baseline, `01.00.00.01` event table, `01.00.00.02` delivery
+model, `01.00.00.03` endpoint secret and diagnostics columns.
 
 ## 9. Delivery model
 
-Delivery will be asynchronous and independent of the original publishing request.
+Delivery is asynchronous and independent of the original publishing request.
 
-The intended model is at-least-once delivery.
+- Model: at-least-once. Consumers should implement idempotency using EventId.
+- Exactly-once delivery across independent external systems is not guaranteed.
+- Captured events are matched to enabled subscriptions for the same site and event type.
+  Each match creates one delivery record with a destination URL snapshot.
+- Transient failures (network, timeout, 408, 429, 5xx) are retried with bounded
+  exponential backoff and deterministic jitter.
+- Permanent failures (other 4xx, 3xx redirects, invalid or prohibited destination,
+  missing configuration) are not retried automatically.
+- Retry-After (delta or HTTP date) is respected and capped at the maximum delay.
+- Every completed attempt is recorded in the attempt table.
+- Manual retry requeues eligible Failed deliveries without resetting attempt history.
 
-A delivery may be repeated when a destination fails or when the outcome of a request cannot be determined.
-
-Consumers should therefore support idempotency.
-
-Exactly-once delivery across independent external systems is not guaranteed.
-
-The delivery engine will eventually support:
-
-- Configurable timeouts.
-- Retry policies.
-- Exponential backoff.
-- Maximum attempts.
-- Concurrency limits.
-- Recovery of interrupted processing.
-- Delivery history.
+Default retry configuration: 5 attempts, 30 second base delay, 3600 second maximum delay,
+20 percent deterministic jitter, 600 second maximum endpoint timeout, 660 second lease.
 
 ## 10. Subscriptions and endpoints
 
-Administrators will eventually be able to configure endpoints and associate them with registered event types.
+Administrators configure endpoints and associate them with registered event types through
+the module administration UI and administrative APIs.
 
-A subscription will define which events are sent to which destination.
-
-An endpoint will contain the destination configuration and its associated security settings.
-
-One event may be delivered to multiple subscribed endpoints.
-
-Subscription matching must always respect the originating Oqtane site.
+- An endpoint defines name, URL, enabled state, timeout and a protected signing secret.
+- A subscription associates an event type with an endpoint in the same site.
+- One event may be delivered to multiple subscribed endpoints.
+- Subscription matching always respects the originating Oqtane site.
+- Pending deliveries retain their destination URL snapshot so later endpoint edits do not
+  silently redirect queued deliveries.
 
 ## 11. Security architecture
 
-Security is a foundational requirement.
+Security is implemented as a foundational part of the Hub. Full detail is in
+[docs/security.md](docs/security.md).
 
-Planned security controls include:
+### Destination validation
 
-### Endpoint validation
-
-- HTTPS required by default.
-- Reject prohibited private and loopback destinations.
-- Validate DNS resolution and resolved addresses.
-- Prevent redirect-based validation bypasses.
-- Protect against DNS rebinding and SSRF.
+- HTTPS enforced by default.
+- Allowed destination ports enforced (port 443 always allowed; configurable).
+- Embedded credentials and localhost destinations rejected.
+- Private, loopback, link-local, carrier-grade NAT, multicast, reserved, documentation and
+  benchmark IPv4 and IPv6 ranges rejected.
+- DNS resolved and every address validated; connection uses a validated address through
+  `SocketsHttpHandler.ConnectCallback`, preventing DNS rebinding.
+- Automatic redirects and proxy use disabled; 3xx responses are permanent failures.
+- Validation repeated for every delivery.
 
 ### Request authentication
 
-- HMAC-SHA256 request signatures.
-- Timestamp-based signature validation.
-- Protected secret storage.
-- Secret rotation.
+- HMAC-SHA256 signature over `<timestamp>.<exact body bytes>`.
+- Headers: `X-Webhook-Id`, `X-Webhook-Timestamp`, `X-Webhook-Signature`,
+  `X-Webhook-Event-Id` (compatibility), `Content-Type: application/json`.
+- Endpoint secrets: 256-bit server-generated, protected at rest with ASP.NET Core Data
+  Protection, one-time presentation, explicit generation and rotation with immediate
+  activation.
+- Timestamp tolerance guidance for receivers (five minutes).
 
 ### Platform security
 
-- Oqtane permission-based administration.
-- Site-level isolation.
-- Server-side validation of all configuration.
-- No exposure of endpoint secrets to client-side code.
-- Avoid unnecessary logging of sensitive payload data.
+- Oqtane permission-based administration with capability permissions.
+- Site-level isolation at service and repository boundaries.
+- Server-side validation of configuration and destinations.
+- Secrets excluded from API responses, serialization and logs.
+- Sanitised diagnostics; no destination URLs or payloads in general logs.
 
 ## 12. Oqtane integration
 
-The project will follow established Oqtane module conventions.
-
-The implementation will respect:
+The implementation follows established Oqtane module conventions:
 
 - Client, Server and Shared responsibilities.
-- Module lifecycle and service registration.
-- Oqtane permissions.
-- Site context.
-- Established persistence patterns.
-- Logging conventions.
-- Background processing conventions.
+- `IServerStartup` and `IClientStartup` service registration.
+- Oqtane permissions, tenant context and site isolation.
+- Module DbContext, migrations and EntityBuilders.
+- `ILogManager` for platform-aligned logging and audit events.
+- Hosted service auto-registration for the background worker.
 
-Existing Oqtane event infrastructure has been evaluated. Oqtane 11 exposes framework entity-change notifications through `IEventSubscriber` and `SyncEvent` (`ISyncManager.EntityChanged`). The notifications are synchronous, in-process and carry entity identifiers rather than entity payloads. A Hub subscriber can capture them and persist them for later delivery; delivery remains a Phase 2 concern. See [docs/oqtane-framework-events.md](docs/oqtane-framework-events.md) for the verified behaviour, constraints and proposed bridge.
+Existing Oqtane event infrastructure has been evaluated. Oqtane 11 exposes framework
+entity-change notifications through `IEventSubscriber` and `SyncEvent`
+(`ISyncManager.EntityChanged`). The notifications are synchronous, in-process and carry
+entity identifiers rather than entity payloads. A Hub subscriber can capture them and
+persist them for later delivery through the existing pipeline. This is the next planned
+integration workstream, sequenced after Phase 3. See
+[docs/oqtane-framework-events.md](docs/oqtane-framework-events.md).
 
-The existing subscription and distribution mechanism will be reused rather than replaced with a competing event system.
-
-The publishing abstraction must remain independent of the Hub module.
+The publishing abstraction remains independent of the Hub module.
 
 ## 13. Background processing
 
-The delivery engine will use Oqtane-compatible hosted background processing.
+The delivery engine uses an Oqtane-compatible `BackgroundService`:
 
-It must not rely on the lifetime of an individual module request.
-
-Processing must support:
-
-- Cancellation.
-- Controlled concurrency.
-- Recovery after application restart.
-- Safe handling of interrupted work.
-- Durable state transitions.
-
-The implementation must also account for multiple application instances and avoid simultaneous processing of the same delivery record.
+- One service scope per processing cycle.
+- Tenant iteration using `ITenantRepository` and `ITenantManager.SetTenant`.
+- Configurable poll interval and batch size per tenant.
+- Sequential processing within a worker to bound concurrency.
+- Atomic conditional claim per delivery using a unique lease ID and lease expiry.
+- Multi-instance safety through conditional database updates rather than in-memory locks.
+- Expired leases are reclaimable; stale workers cannot overwrite newer state.
+- Graceful cancellation; interrupted work recovers through lease expiry.
+- Per-tenant and per-cycle exceptions are logged and do not terminate the worker.
 
 ## 14. Observability
 
-The Hub will provide operational visibility into event processing and delivery.
+Implemented operational visibility includes:
 
-Planned capabilities include:
+- Delivery history with event type, endpoint name, status, attempts, timestamps and
+  last HTTP status.
+- Filtering by status and text search, with pagination.
+- Attempt history with HTTP status, duration, success, failure category and sanitised
+  error.
+- Failure categories: Security, Configuration, Timeout, Network, HttpStatus, Unexpected.
+- Manual retry of eligible failed deliveries.
+- Administrative audit events through Oqtane `ILogManager` for endpoint changes,
+  subscription changes, secret generation/rotation, manual retry and security validation
+  failures.
 
-- Event history.
-- Delivery status.
-- Attempt history.
-- HTTP response information.
-- Failure diagnostics.
-- Manual retry.
-- Operational health information.
-
-Sensitive information, including authentication secrets and unnecessary payload data, must not be exposed in logs.
+Operational health endpoints and advanced monitoring remain planned. Sensitive
+information, including secrets and unnecessary payload data, is not exposed in logs.
 
 ## 15. Extensibility
 
-The architecture is intended to support independently developed modules.
-
-New event publishers should not require changes to the Hub's internal implementation.
+The architecture supports independently developed modules. New event publishers do not
+require changes to the Hub's internal implementation.
 
 Future extension points may include:
 
-- Additional event sources.
+- Native Oqtane event bridge.
 - Custom event filters.
 - Event transformation.
 - Alternative delivery transports.
@@ -350,8 +353,6 @@ Future extension points may include:
 These capabilities will be introduced only when justified by practical requirements.
 
 ## 16. Design principles
-
-The following principles guide implementation decisions:
 
 1. Publisher independence.
 2. Separation of concerns.
@@ -366,27 +367,63 @@ The following principles guide implementation decisions:
 
 ## 17. Architecture evolution
 
-This document describes the intended architecture and will evolve as implementation progresses.
+This document describes the as-built architecture for Phases 1 to 3 and will be updated
+as later phases are implemented.
 
-Architectural decisions will be documented where they materially affect compatibility, security, extensibility or operational behaviour.
+Architectural decisions are documented where they materially affect compatibility,
+security, extensibility or operational behaviour.
 
-The implementation may refine individual components while preserving the fundamental separation between publishing, processing and delivery.
+## 18. Implementation mapping
 
-## 18. Phase 1 implementation mapping
+### Phase 1: Foundation
 
-| Architecture concept | Phase 1 implementation |
+| Architecture concept | Implementation |
 |---|---|
 | Publishing contract | `StudioElf.WebhookHub.Abstractions.IWebhookEventPublisher` |
 | Event registration | `WebhookEventRegistration` descriptors plus `IWebhookEventRegistry` |
 | Event envelope | `WebhookEventEnvelope` and `WebhookEventEnvelopeFactory` |
 | Event capture | `WebhookEventCaptureService` |
-| Event persistence | `StudioElfWebhookHubEvent` entity and `IWebhookEventRepository` |
+| Event persistence | `StudioElfWebhookHubEvent` and `IWebhookEventRepository` |
 | Site context | Resolved from `ITenantManager`; reads are site-scoped |
-| Example publisher | `StudioElf.Module.WebhookHubExample` |
+| Example publisher | `StudioElf.Module.WebhookHubExample` (illustrative library) |
 
-The publishing abstraction has no dependency on Oqtane or the Hub implementation. The
-Hub persists captured events but does not yet perform subscription matching or external
-delivery.
+### Phase 2: Reliable delivery
+
+| Architecture concept | Implementation |
+|---|---|
+| Delivery data model | `WebhookEndpoint`, `WebhookSubscription`, `WebhookDelivery`, `WebhookDeliveryAttempt` |
+| Endpoint and subscription administration | `WebhookEndpointService`, `WebhookSubscriptionService`, controllers and client services |
+| Matching and atomic creation | `WebhookSubscriptionMatcher`, `AddEventWithDeliveriesAsync` |
+| Background worker | `WebhookDeliveryWorker` and `WebhookDeliveryProcessor` |
+| Claiming and leases | `ClaimDeliveriesAsync`, `CompleteDeliveryAsync` |
+| Response handling and retry | `WebhookResponseClassifier`, `WebhookRetryPolicy` |
+| HTTP transport | `WebhookHttpTransport`, `WebhookHttpClient` |
+
+### Phase 3: Security and administration
+
+| Architecture concept | Implementation |
+|---|---|
+| Destination policy | `WebhookDestinationPolicy`, `WebhookSecurityOptions` |
+| DNS and rebinding protection | `WebhookDestinationValidator`, `WebhookHttpClient.CreateHandler` |
+| HMAC signing | `WebhookSignature`, `WebhookHttpTransport` |
+| Secret generation and protection | `WebhookSecretGenerator`, `DataProtectionWebhookSecretProtector` |
+| Secret rotation | `WebhookEndpointService.RotateSecretAsync` |
+| Capability permissions | `WebhookHubPermissions`, `WebhookHubAuthorization` |
+| Delivery diagnostics | Failure categories on delivery and attempt records; redaction without `ViewDiagnostics` |
+| Manual retry | `WebhookDeliveryService.RetryDeliveryAsync`, `RequeueFailedDeliveryAsync` |
+| Audit | Oqtane `ILogManager` security log events |
+| Administration UI | `Client/Modules/StudioElf.Module.WebhookHub/Index.razor` |
+
+## 19. Known gaps
+
+- Dual-secret overlap during secret rotation is not implemented. One active secret is used
+  with immediate activation.
+- Per-endpoint last successful delivery and last failure summaries are not shown in the
+  endpoint table; they are available through delivery history.
+- Delivery history retention and cleanup are not implemented.
+- Administration UI responsive layout compiles with Bootstrap 5.3 classes but has not been
+  verified through an automated browser walkthrough.
+- GitHub Actions run verification is pending resolution of the GitHub account billing lock.
 
 ---
 

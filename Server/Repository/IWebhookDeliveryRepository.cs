@@ -47,8 +47,20 @@ namespace StudioElf.Module.WebhookHub.Repository
             WebhookDeliveryStatus status,
             int? statusCode,
             string error,
+            string failureCategory,
             DateTime lastAttemptUtc,
             DateTime? completedUtc,
+            DateTime nextAttemptUtc,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Atomically moves a failed delivery back to RetryScheduled for manual retry.
+        /// Returns false when the delivery is not failed for the requested site or was
+        /// already requeued by another request.
+        /// </summary>
+        Task<bool> RequeueFailedDeliveryAsync(
+            int webhookDeliveryId,
+            int siteId,
             DateTime nextAttemptUtc,
             CancellationToken cancellationToken = default);
     }

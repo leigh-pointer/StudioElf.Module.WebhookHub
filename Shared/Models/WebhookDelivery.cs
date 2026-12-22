@@ -81,5 +81,23 @@ namespace StudioElf.Module.WebhookHub.Models
         /// </summary>
         [MaxLength(4000)]
         public string LastError { get; set; }
+
+        /// <summary>
+        /// Sanitised failure category for the most recent failure.
+        /// </summary>
+        [MaxLength(50)]
+        public string LastFailureCategory { get; set; }
+
+        /// <summary>
+        /// Event type for display; populated by administration queries.
+        /// </summary>
+        [NotMapped]
+        public string EventType { get; set; }
+
+        /// <summary>
+        /// Endpoint name for display; populated by administration queries.
+        /// </summary>
+        [NotMapped]
+        public string EndpointName { get; set; }
     }
 }

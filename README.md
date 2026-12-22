@@ -7,7 +7,7 @@ StudioElf Webhook Hub is an open-source integration infrastructure project desig
 
 It aims to make it straightforward for Oqtane framework components and independently developed modules to publish business events to external systems without each module having to implement its own webhook infrastructure.
 
-**Project status:** Phase 2 complete - endpoints, subscriptions, background delivery engine, retries, attempt history and basic administration UI implemented. Native Oqtane event integration and Phase 3 security remain planned.
+**Project status:** Phase 3 complete - HMAC-SHA256 signing, protected endpoint secrets and rotation, SSRF hardening, capability permissions, delivery diagnostics and manual retry implemented. Native Oqtane event integration remains planned; see [docs/security.md](docs/security.md) and [docs/hmac-verification.md](docs/hmac-verification.md).
 
 ---
 
@@ -38,7 +38,7 @@ Instead, modules publish events through a small, independent publishing contract
 
 ## Architecture
 
-The planned architecture separates event publishing from event processing and external delivery.
+The architecture separates event publishing from event processing and external delivery.
 
 ```text
        Oqtane Framework
@@ -51,17 +51,18 @@ The planned architecture separates event publishing from event processing and ex
               v
        Webhook Hub
               |
-       Event Registry
+     Event Registry
               |
-        Event Outbox
+    Event Capture and Envelope
               |
-       Delivery Engine
+  Durable Event Store and Queue
               |
-     Subscription Matching
+       Delivery Worker
               |
-       Endpoint Security
-              |
-       HTTP Delivery
+   Subscription Matching
+   Destination Security
+   HMAC Request Signing
+   Retry and Lease Recovery
               |
      +--------+--------+
      |        |        |
@@ -70,7 +71,10 @@ The planned architecture separates event publishing from event processing and ex
 
 The publishing contract is intentionally independent of the Hub implementation. This allows other implementations and future event consumers to use the same abstraction.
 
-Phase 1 implements the publishing contract, event registry, event envelope and durable event capture. The delivery components shown above remain planned.
+Phases 1 to 3 implement the publishing contract, registry, envelope, capture, durable
+delivery queue, background delivery worker, retries and recovery, administration,
+HMAC-SHA256 signing, secret protection and outbound destination security. Native Oqtane
+event integration is the next planned workstream.
 
 ## Key objectives
 
@@ -124,79 +128,81 @@ The intended solution separates the reusable abstractions from the Oqtane module
 
 | Project                              | Responsibility                                     | Status  |
 | ------------------------------------ | -------------------------------------------------- | ------- |
-| `StudioElf.WebhookHub.Abstractions`  | Event contracts and publishing abstractions        | Phase 1 implemented |
-| `StudioElf.Module.WebhookHub`        | Oqtane module and Hub implementation               | Phase 1 implemented |
-| `StudioElf.Module.WebhookHubExample` | Example demonstrating independent event publishing | Phase 1 implemented |
-| `StudioElf.Module.WebhookHub.Tests`  | Automated tests                                    | Phase 1 implemented |
+| `StudioElf.WebhookHub.Abstractions`  | Event contracts and publishing abstractions        | Implemented (Phase 1) |
+| `StudioElf.Module.WebhookHub`        | Oqtane module and Hub implementation               | Phases 1-3 implemented |
+| `StudioElf.Module.WebhookHubExample` | Example demonstrating independent event publishing | Implemented (Phase 1) |
+| `StudioElf.Module.WebhookHub.Tests`  | Automated tests                                    | Phases 1-3 implemented |
 
-The final solution structure will follow the conventions of the relevant Oqtane module template.
+The solution follows the conventions of the Oqtane external module template.
 
 ### **Current implementation status**
 
-Phase 1 is complete. See [docs/event-publishing.md](docs/event-publishing.md) for developer documentation.
+Phases 1 to 3 are complete. See [docs/event-publishing.md](docs/event-publishing.md),
+[docs/security.md](docs/security.md) and
+[docs/hmac-verification.md](docs/hmac-verification.md) for documentation.
 
 **Implemented**
 
-- Independent event publishing contract for Oqtane modules.
-- Explicit event type registration.
-- Standard event envelope with unique identity, UTC timestamp, site and module context and schema version.
+- Independent event publishing contract, explicit event registration and standard event
+  envelope.
 - Durable event capture and persistence with site-scoped reads.
-- Example publisher demonstrating abstraction-only integration.
-- Automated unit and persistence tests.
+- Endpoint and subscription management, subscription matching and atomic delivery
+  record creation.
+- Background delivery worker with atomic lease claiming, expired-lease recovery and
+  multi-instance safety.
+- Response classification, bounded exponential backoff with deterministic jitter,
+  Retry-After handling, maximum attempts and attempt history.
+- HMAC-SHA256 request signing and receiver verification documentation.
+- Protected endpoint secrets using ASP.NET Core Data Protection, one-time presentation
+  and rotation.
+- Outbound destination security: HTTPS, port allow-list, prohibited IP ranges, DNS and
+  connect-time validation, redirects and proxy disabled.
+- Capability-based Oqtane permissions and site isolation.
+- Administration UI for endpoints, subscriptions, secrets, delivery history and attempt
+  diagnostics, with filtering and pagination.
+- Manual retry of eligible failed deliveries.
+- Automated unit, persistence and integration tests (258 passing locally).
 
 **Planned**
 
-- Persistent delivery outbox and asynchronous webhook delivery.
-- Configurable endpoint subscriptions.
-- Retry policies and delivery tracking.
-- HMAC request signing and endpoint security.
-- Administration dashboard and diagnostics.
-- Developer SDK and additional integration examples.
+- Native Oqtane event integration (next workstream).
+- Reusable packaged developer SDK and additional integration examples.
 - Inbound webhooks and advanced event filtering.
+- Rate limiting, advanced dead-letter management and historical event replay.
+- Operational health endpoints and advanced monitoring.
 
 
 ## Development roadmap
 
-### Phase 1: Foundation
+### Phase 1: Foundation - complete
 
-- Establish the repository and architecture.
-- Define the independent event publishing contract.
-- Implement the event envelope and event registry.
-- Implement initial event capture and persistence.
-- Provide an example module demonstrating event publishing.
-- Add automated tests and developer documentation.
+- Independent event publishing contract, event envelope, registry and durable capture.
+- Example publisher library and automated tests.
 
-### Phase 2: Reliable delivery
+### Phase 2: Reliable delivery - complete
 
-- Persistent event outbox.
-- Endpoint and subscription management.
-- Asynchronous delivery engine.
-- Retry policies and exponential backoff.
-- Delivery status and failure tracking.
+- Endpoint and subscription management, durable delivery queue and background delivery worker.
+- Atomic leasing, retry policies, exponential backoff and attempt tracking.
 
-### Phase 3: Security and administration
+### Phase 3: Security and administration - complete
 
-- HMAC-SHA256 request signing.
-- Secure secret management.
-- Endpoint validation and SSRF protection.
-- Site-aware permissions.
-- Administration dashboard and delivery history.
+- HMAC-SHA256 request signing, protected endpoint secrets and rotation.
+- Destination validation, SSRF and DNS rebinding protection.
+- Capability permissions, site isolation, delivery diagnostics and manual retry.
 
-### Phase 4: Developer experience
+### Native Oqtane event integration - next
 
-- Reusable developer SDK.
-- Integration examples.
-- Event discovery and documentation.
-- Testing utilities and endpoint diagnostics.
+- `IEventSubscriber` bridge capturing selected Oqtane `SyncEvent` actions.
+- Reuse of the existing delivery pipeline and Phase 3 security controls.
 
-### Phase 5: Advanced capabilities
+### Phase 4: Developer experience - planned
 
-- Advanced event filtering.
-- Delivery concurrency and rate limiting.
-- Dead-letter event management.
-- Event replay and redelivery.
-- Inbound webhook support.
-- Additional integration capabilities.
+- Packaged developer SDK, additional examples, event discovery and testing utilities.
+
+### Phase 5: Advanced capabilities - planned
+
+- Advanced filtering, rate limiting, dead-letter management, replay, inbound webhooks
+  and additional transports.
 
 The roadmap is evolutionary. Each phase will be informed by practical implementation experience and feedback from the Oqtane community.
 

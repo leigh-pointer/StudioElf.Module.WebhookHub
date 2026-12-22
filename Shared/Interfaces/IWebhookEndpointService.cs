@@ -32,5 +32,14 @@ namespace StudioElf.Module.WebhookHub.Services
             int webhookEndpointId,
             int moduleId,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Generates or rotates the endpoint signing secret. The plaintext secret is
+        /// returned once and is never retrievable again.
+        /// </summary>
+        Task<Models.WebhookEndpointSecretResult> RotateSecretAsync(
+            int webhookEndpointId,
+            int moduleId,
+            CancellationToken cancellationToken = default);
     }
 }

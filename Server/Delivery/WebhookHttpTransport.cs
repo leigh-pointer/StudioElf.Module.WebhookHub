@@ -1,5 +1,6 @@
 using System;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -10,14 +11,14 @@ using StudioElf.Module.WebhookHub.Models;
 namespace StudioElf.Module.WebhookHub.Delivery
 {
     /// <summary>
-    /// HTTP POST transport for persisted webhook events.
+    /// HTTP POST transport for persisted webhook events with HMAC-SHA256 signing.
     /// </summary>
     public sealed class WebhookHttpTransport : IWebhookHttpTransport
     {
         /// <summary>
-        /// Header carrying the original event identity for consumer idempotency.
+        /// Legacy header carrying the original event identity (retained for compatibility).
         /// </summary>
-        public const string EventIdHeader = "X-Webhook-Event-Id";
+        public const string EventIdHeader = WebhookSignature.LegacyEventIdHeader;
 
         private static readonly JsonSerializerOptions _serializerOptions = new(JsonSerializerDefaults.Web);
 
@@ -39,14 +40,28 @@ namespace StudioElf.Module.WebhookHub.Delivery
             WebhookEvent webhookEvent,
             WebhookDelivery delivery,
             int timeoutSeconds,
+            string signingSecret,
             CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(webhookEvent);
             ArgumentNullException.ThrowIfNull(delivery);
 
+            if (string.IsNullOrEmpty(signingSecret))
+            {
+                return WebhookHttpResult.Failure(
+                    null,
+                    "Endpoint secret is not configured.",
+                    WebhookFailureCategories.Configuration,
+                    isPermanentFailure: true);
+            }
+
             if (!Uri.TryCreate(delivery.DestinationUrl, UriKind.Absolute, out var destination))
             {
-                return WebhookHttpResult.Failure(null, "Destination URL is invalid.", isPermanentFailure: true);
+                return WebhookHttpResult.Failure(
+                    null,
+                    "Destination URL is invalid.",
+                    WebhookFailureCategories.Security,
+                    isPermanentFailure: true);
             }
 
             try
@@ -62,19 +77,21 @@ namespace StudioElf.Module.WebhookHub.Delivery
                 return WebhookHttpResult.Failure(
                     null,
                     $"Destination rejected: {exception.Message}",
+                    WebhookFailureCategories.Security,
                     isPermanentFailure: true);
             }
 
-            string body;
+            byte[] bodyBytes;
             try
             {
-                body = CreateBody(webhookEvent);
+                bodyBytes = CreateBodyBytes(webhookEvent);
             }
             catch (JsonException)
             {
                 return WebhookHttpResult.Failure(
                     null,
                     "Persisted event payload is invalid JSON.",
+                    WebhookFailureCategories.Configuration,
                     isPermanentFailure: true);
             }
 
@@ -84,11 +101,19 @@ namespace StudioElf.Module.WebhookHub.Delivery
             using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeoutSource.CancelAfter(TimeSpan.FromSeconds(Math.Max(1, timeoutSeconds)));
 
+            var timestamp = _timeProvider.GetUtcNow().ToUnixTimeSeconds();
+
             using var request = new HttpRequestMessage(HttpMethod.Post, destination)
             {
-                Content = new StringContent(body, Encoding.UTF8, "application/json")
+                Content = new ByteArrayContent(bodyBytes)
             };
-            request.Headers.TryAddWithoutValidation(EventIdHeader, webhookEvent.EventId.ToString());
+            request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+            request.Headers.TryAddWithoutValidation(WebhookSignature.EventIdHeader, webhookEvent.EventId.ToString());
+            request.Headers.TryAddWithoutValidation(WebhookSignature.LegacyEventIdHeader, webhookEvent.EventId.ToString());
+            request.Headers.TryAddWithoutValidation(WebhookSignature.TimestampHeader, timestamp.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            request.Headers.TryAddWithoutValidation(
+                WebhookSignature.SignatureHeader,
+                WebhookSignature.CreateSignatureHeader(bodyBytes, signingSecret, timestamp));
 
             try
             {
@@ -103,6 +128,7 @@ namespace StudioElf.Module.WebhookHub.Delivery
                 return WebhookHttpResult.Failure(
                     statusCode,
                     $"HTTP status {statusCode}.",
+                    WebhookFailureCategories.HttpStatus,
                     retryAfterUtc: ResolveRetryAfterUtc(response.Headers.RetryAfter));
             }
             catch (OperationCanceledException)
@@ -112,11 +138,17 @@ namespace StudioElf.Module.WebhookHub.Delivery
                     throw;
                 }
 
-                return WebhookHttpResult.Failure(null, "Request timed out.");
+                return WebhookHttpResult.Failure(
+                    null,
+                    "Request timed out.",
+                    WebhookFailureCategories.Timeout);
             }
             catch (HttpRequestException)
             {
-                return WebhookHttpResult.Failure(null, "Network error.");
+                return WebhookHttpResult.Failure(
+                    null,
+                    "Network error.",
+                    WebhookFailureCategories.Network);
             }
         }
 
@@ -140,7 +172,7 @@ namespace StudioElf.Module.WebhookHub.Delivery
             return null;
         }
 
-        private static string CreateBody(WebhookEvent webhookEvent)
+        private static byte[] CreateBodyBytes(WebhookEvent webhookEvent)
         {
             using var payloadDocument = JsonDocument.Parse(string.IsNullOrWhiteSpace(webhookEvent.Payload) ? "null" : webhookEvent.Payload);
 
@@ -155,7 +187,8 @@ namespace StudioElf.Module.WebhookHub.Delivery
                 Payload = payloadDocument.RootElement.Clone()
             };
 
-            return JsonSerializer.Serialize(envelope, _serializerOptions);
+            var json = JsonSerializer.Serialize(envelope, _serializerOptions);
+            return Encoding.UTF8.GetBytes(json);
         }
 
         private sealed class WebhookHttpEnvelope

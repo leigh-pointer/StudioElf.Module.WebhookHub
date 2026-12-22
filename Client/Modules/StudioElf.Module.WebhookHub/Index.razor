@@ -10,6 +10,18 @@
 @inject IWebhookDeliveryService ClientDeliveryService
 @inject IStringLocalizer<Index> Localizer
 
+@if (!string.IsNullOrEmpty(_newSecret))
+{
+    <div class="alert alert-warning" role="alert">
+        <h6 class="alert-heading">@Localizer["NewSecretTitle"] @_newSecretEndpointName</h6>
+        <p class="small mb-2">@Localizer["NewSecretWarning"]</p>
+        <div class="input-group mb-2">
+            <input id="wh-new-secret" class="form-control wh-secret" readonly value="@_newSecret" />
+            <button type="button" class="btn btn-outline-secondary" @onclick="CloseSecret">@Localizer["Close"]</button>
+        </div>
+    </div>
+}
+
 @if (_loading)
 {
     <p><em>@Localizer["Loading"]</em></p>
@@ -20,7 +32,7 @@ else
         <div class="card mb-3">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h5 class="mb-0">@Localizer["Endpoints"]</h5>
-                @if (_canEdit)
+                @if (_canManageEndpoints)
                 {
                     <button type="button" class="btn btn-primary btn-sm" @onclick="ShowAddEndpoint">@Localizer["AddEndpoint"]</button>
                 }
@@ -75,7 +87,8 @@ else
                                     <th>@Localizer["EndpointUrl"]</th>
                                     <th>@Localizer["TimeoutSeconds"]</th>
                                     <th>@Localizer["Status"]</th>
-                                    @if (_canEdit)
+                                    <th>@Localizer["Secret"]</th>
+                                    @if (_canManageEndpoints || _canManageSecurity)
                                     {
                                         <th>@Localizer["Actions"]</th>
                                     }
@@ -91,19 +104,31 @@ else
                                         <td>
                                             <span class="badge @(endpoint.IsEnabled ? "bg-success" : "bg-secondary")">@EnabledText(endpoint.IsEnabled)</span>
                                         </td>
-                                        @if (_canEdit)
+                                        <td>
+                                            <span class="badge @(endpoint.HasSecret ? "bg-success" : "bg-secondary")">@(endpoint.HasSecret ? Localizer["SecretConfigured"] : Localizer["SecretNotConfigured"])</span>
+                                        </td>
+                                        @if (_canManageEndpoints || _canManageSecurity)
                                         {
                                             <td class="text-nowrap">
-                                                <button type="button" class="btn btn-secondary btn-sm" @onclick="() => ShowEditEndpoint(endpoint)">@Localizer["Edit"]</button>
-                                                <ActionDialog Header="@Localizer["DeleteEndpoint.Header"]"
-                                                              Message="@Localizer["DeleteEndpoint.Message"]"
-                                                              Action="Delete"
-                                                              Text="@Localizer["Delete"]"
-                                                              Security="SecurityAccessLevel.Edit"
-                                                              Class="btn btn-danger btn-sm ms-1"
-                                                              OnClick="@(async () => await DeleteEndpointAsync(endpoint))"
-                                                              ResourceKey="DeleteEndpoint"
-                                                              Id="@endpoint.WebhookEndpointId.ToString()" />
+                                                @if (_canManageEndpoints)
+                                                {
+                                                    <button type="button" class="btn btn-secondary btn-sm" @onclick="() => ShowEditEndpoint(endpoint)">@Localizer["Edit"]</button>
+                                                }
+                                                @if (_canManageSecurity)
+                                                {
+                                                    <button type="button" class="btn btn-outline-primary btn-sm ms-1" @onclick="() => RotateSecretAsync(endpoint)">@(endpoint.HasSecret ? Localizer["RotateSecret"] : Localizer["GenerateSecret"])</button>
+                                                }
+                                                @if (_canManageEndpoints)
+                                                {
+                                                    <ActionDialog Header="@Localizer["DeleteEndpoint.Header"]"
+                                                                  Message="@Localizer["DeleteEndpoint.Message"]"
+                                                                  Action="Delete"
+                                                                  Text="@Localizer["Delete"]"
+                                                                  Class="btn btn-danger btn-sm ms-1"
+                                                                  OnClick="@(async () => await DeleteEndpointAsync(endpoint))"
+                                                                  ResourceKey="DeleteEndpoint"
+                                                                  Id="@endpoint.WebhookEndpointId.ToString()" />
+                                                }
                                             </td>
                                         }
                                     </tr>
@@ -118,7 +143,7 @@ else
         <div class="card mb-3">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h5 class="mb-0">@Localizer["Subscriptions"]</h5>
-                @if (_canEdit)
+                @if (_canManageSubscriptions)
                 {
                     <button type="button" class="btn btn-primary btn-sm" disabled="@(_endpoints.Count == 0 || _eventTypes.Count == 0)" @onclick="ShowAddSubscription">@Localizer["AddSubscription"]</button>
                 }
@@ -184,7 +209,7 @@ else
                                     <th>@Localizer["EventType"]</th>
                                     <th>@Localizer["Endpoint"]</th>
                                     <th>@Localizer["Status"]</th>
-                                    @if (_canEdit)
+                                    @if (_canManageSubscriptions)
                                     {
                                         <th>@Localizer["Actions"]</th>
                                     }
@@ -199,7 +224,7 @@ else
                                         <td>
                                             <span class="badge @(subscription.IsEnabled ? "bg-success" : "bg-secondary")">@EnabledText(subscription.IsEnabled)</span>
                                         </td>
-                                        @if (_canEdit)
+                                        @if (_canManageSubscriptions)
                                         {
                                             <td class="text-nowrap">
                                                 <button type="button" class="btn btn-secondary btn-sm" @onclick="() => ShowEditSubscription(subscription)">@Localizer["Edit"]</button>
@@ -207,7 +232,6 @@ else
                                                               Message="@Localizer["DeleteSubscription.Message"]"
                                                               Action="Delete"
                                                               Text="@Localizer["Delete"]"
-                                                              Security="SecurityAccessLevel.Edit"
                                                               Class="btn btn-danger btn-sm ms-1"
                                                               OnClick="@(async () => await DeleteSubscriptionAsync(subscription))"
                                                               ResourceKey="DeleteSubscription"
@@ -229,7 +253,32 @@ else
                 <button type="button" class="btn btn-secondary btn-sm" @onclick="RefreshDeliveriesAsync">@Localizer["Refresh"]</button>
             </div>
             <div class="card-body">
-                @if (_deliveries.Count == 0)
+                <div class="row g-2 mb-3">
+                    <div class="col-md-3">
+                        <label class="form-label small" for="wh-filter-status">@Localizer["StatusFilter"]</label>
+                        <select id="wh-filter-status" class="form-select form-select-sm" @bind="_statusFilter">
+                            <option value="">@Localizer["AllStatuses"]</option>
+                            @foreach (var status in Enum.GetValues<WebhookDeliveryStatus>())
+                            {
+                                <option value="@status.ToString()">@StatusText(status)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small" for="wh-filter-search">@Localizer["Search"]</label>
+                        <input id="wh-filter-search" class="form-control form-control-sm" @bind="_deliverySearch" placeholder="@Localizer["SearchPlaceholder"]" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small" for="wh-page-size">@Localizer["PageSize"]</label>
+                        <select id="wh-page-size" class="form-select form-select-sm" @bind="_pageSize">
+                            <option value="10">10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                        </select>
+                    </div>
+                </div>
+
+                @if (FilteredCount == 0)
                 {
                     <p class="mb-0">@Localizer["NoDeliveries"]</p>
                 }
@@ -240,38 +289,63 @@ else
                             <thead>
                                 <tr>
                                     <th>@Localizer["Status"]</th>
+                                    <th>@Localizer["EventType"]</th>
+                                    <th>@Localizer["Endpoint"]</th>
                                     <th>@Localizer["EventId"]</th>
                                     <th>@Localizer["Attempts"]</th>
+                                    <th>@Localizer["Created"]</th>
                                     <th>@Localizer["NextAttempt"]</th>
                                     <th>@Localizer["LastAttempt"]</th>
+                                    <th>@Localizer["Completed"]</th>
                                     <th>@Localizer["LastStatus"]</th>
-                                    <th>@Localizer["LastError"]</th>
-                                    <th>@Localizer["Destination"]</th>
+                                    @if (_canViewDiagnostics)
+                                    {
+                                        <th>@Localizer["LastError"]</th>
+                                    }
                                     <th>@Localizer["Actions"]</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach (var delivery in _deliveries)
+                                @foreach (var delivery in PagedDeliveries)
                                 {
                                     <tr>
                                         <td><span class="badge @StatusBadgeClass(delivery.Status)">@StatusText(delivery.Status)</span></td>
+                                        <td>@delivery.EventType</td>
+                                        <td>@(string.IsNullOrEmpty(delivery.EndpointName) ? Localizer["UnknownEndpoint"] : delivery.EndpointName)</td>
                                         <td class="wh-id">@delivery.EventId</td>
                                         <td>@delivery.AttemptCount</td>
+                                        <td class="wh-date">@FormatUtc(delivery.CreatedOn)</td>
                                         <td class="wh-date">@FormatUtc(delivery.NextAttemptUtc)</td>
                                         <td class="wh-date">@FormatUtc(delivery.LastAttemptUtc)</td>
+                                        <td class="wh-date">@FormatUtc(delivery.CompletedUtc)</td>
                                         <td>@delivery.LastStatusCode</td>
-                                        <td class="small">@delivery.LastError</td>
-                                        <td class="wh-url">@delivery.DestinationUrl</td>
+                                        @if (_canViewDiagnostics)
+                                        {
+                                            <td class="small">
+                                                @if (!string.IsNullOrEmpty(delivery.LastFailureCategory))
+                                                {
+                                                    <span class="badge bg-secondary me-1">@delivery.LastFailureCategory</span>
+                                                }
+                                                @delivery.LastError
+                                            </td>
+                                        }
                                         <td class="text-nowrap">
-                                            <button type="button" class="btn btn-secondary btn-sm" @onclick="() => ToggleAttemptsAsync(delivery)">
-                                                @(_attemptsDeliveryId == delivery.WebhookDeliveryId ? Localizer["HideAttempts"] : Localizer["ViewAttempts"])
-                                            </button>
+                                            @if (_canViewDiagnostics)
+                                            {
+                                                <button type="button" class="btn btn-secondary btn-sm" @onclick="() => ToggleAttemptsAsync(delivery)">
+                                                    @(_attemptsDeliveryId == delivery.WebhookDeliveryId ? Localizer["HideAttempts"] : Localizer["ViewAttempts"])
+                                                </button>
+                                            }
+                                            @if (_canRetryDeliveries && delivery.Status == WebhookDeliveryStatus.Failed)
+                                            {
+                                                <button type="button" class="btn btn-warning btn-sm ms-1" @onclick="() => RetryDeliveryAsync(delivery)">@Localizer["Retry"]</button>
+                                            }
                                         </td>
                                     </tr>
                                     @if (_attemptsDeliveryId == delivery.WebhookDeliveryId)
                                     {
                                         <tr>
-                                            <td colspan="9" class="bg-light">
+                                            <td colspan="@(_canViewDiagnostics ? 12 : 11)" class="bg-light">
                                                 @if (!string.IsNullOrEmpty(_attemptsError))
                                                 {
                                                     <div class="text-danger small">@_attemptsError</div>
@@ -291,6 +365,7 @@ else
                                                                 <th>@Localizer["Duration"]</th>
                                                                 <th>@Localizer["HttpStatus"]</th>
                                                                 <th>@Localizer["Result"]</th>
+                                                                <th>@Localizer["FailureCategory"]</th>
                                                                 <th>@Localizer["LastError"]</th>
                                                             </tr>
                                                         </thead>
@@ -306,6 +381,7 @@ else
                                                                     <td>
                                                                         <span class="badge @(attempt.Success ? "bg-success" : "bg-danger")">@(attempt.Success ? Localizer["Success"] : Localizer["Failure"])</span>
                                                                     </td>
+                                                                    <td>@attempt.FailureCategory</td>
                                                                     <td class="small">@attempt.Error</td>
                                                                 </tr>
                                                             }
@@ -318,6 +394,13 @@ else
                                 }
                             </tbody>
                         </table>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mt-2">
+                        <span class="small text-muted">@Localizer["PageOf", SafePage, TotalPages, FilteredCount]</span>
+                        <div>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@(SafePage <= 1)" @onclick="PreviousPage">@Localizer["Previous"]</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm ms-1" disabled="@(SafePage >= TotalPages)" @onclick="NextPage">@Localizer["Next"]</button>
+                        </div>
                     </div>
                 }
             </div>
@@ -334,7 +417,12 @@ else
     };
 
     private bool _loading = true;
-    private bool _canEdit;
+    private bool _canManageEndpoints;
+    private bool _canManageSubscriptions;
+    private bool _canViewDiagnostics;
+    private bool _canRetryDeliveries;
+    private bool _canManageSecurity;
+
     private List<WebhookEndpoint> _endpoints = new();
     private List<WebhookSubscription> _subscriptions = new();
     private List<string> _eventTypes = new();
@@ -355,13 +443,26 @@ else
     private bool _subscriptionEnabled = true;
     private string _subscriptionError;
 
+    private string _newSecret;
+    private string _newSecretEndpointName;
+
     private int? _attemptsDeliveryId;
     private List<WebhookDeliveryAttempt> _attempts = new();
     private string _attemptsError;
 
+    private string _statusFilter = string.Empty;
+    private string _deliverySearch = string.Empty;
+    private int _pageSize = 10;
+    private int _currentPage = 1;
+
     protected override async Task OnInitializedAsync()
     {
-        _canEdit = IsAuthorizedPermission(PermissionNames.Edit);
+        var isEdit = IsAuthorizedPermission(PermissionNames.Edit);
+        _canManageEndpoints = isEdit || IsAuthorizedPermission(WebhookHubPermissions.ManageEndpoints);
+        _canManageSubscriptions = isEdit || IsAuthorizedPermission(WebhookHubPermissions.ManageSubscriptions);
+        _canViewDiagnostics = isEdit || IsAuthorizedPermission(WebhookHubPermissions.ViewDiagnostics);
+        _canRetryDeliveries = isEdit || IsAuthorizedPermission(WebhookHubPermissions.RetryDeliveries);
+        _canManageSecurity = isEdit || IsAuthorizedPermission(WebhookHubPermissions.ManageSecurity);
         await LoadAsync();
     }
 
@@ -488,6 +589,35 @@ else
         }
     }
 
+    private async Task RotateSecretAsync(WebhookEndpoint endpoint)
+    {
+        try
+        {
+            var result = await ClientEndpointService.RotateSecretAsync(endpoint.WebhookEndpointId, ModuleState.ModuleId);
+            if (result == null || string.IsNullOrEmpty(result.Secret))
+            {
+                AddModuleMessage(Localizer["Message.SecretError"], MessageType.Error);
+                return;
+            }
+
+            _newSecretEndpointName = endpoint.Name;
+            _newSecret = result.Secret;
+            await logger.LogInformation("Webhook Endpoint Secret Rotated {WebhookEndpointId}", endpoint.WebhookEndpointId);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            await logger.LogError(ex, "Error Rotating Webhook Endpoint Secret {WebhookEndpointId} {Error}", endpoint.WebhookEndpointId, ex.Message);
+            AddModuleMessage(Localizer["Message.SecretError"], MessageType.Error);
+        }
+    }
+
+    private void CloseSecret()
+    {
+        _newSecret = null;
+        _newSecretEndpointName = null;
+    }
+
     private void ShowAddSubscription()
     {
         _editingSubscriptionId = 0;
@@ -569,6 +699,27 @@ else
         }
     }
 
+    private async Task RetryDeliveryAsync(WebhookDelivery delivery)
+    {
+        try
+        {
+            var result = await ClientDeliveryService.RetryDeliveryAsync(delivery.WebhookDeliveryId, ModuleState.ModuleId);
+            if (result == null)
+            {
+                AddModuleMessage(Localizer["Message.RetryError"], MessageType.Warning);
+                return;
+            }
+
+            await logger.LogInformation("Manual Webhook Delivery Retry Requested {WebhookDeliveryId}", delivery.WebhookDeliveryId);
+            await RefreshDeliveriesAsync();
+        }
+        catch (Exception ex)
+        {
+            await logger.LogError(ex, "Error Retrying Webhook Delivery {WebhookDeliveryId} {Error}", delivery.WebhookDeliveryId, ex.Message);
+            AddModuleMessage(Localizer["Message.RetryError"], MessageType.Error);
+        }
+    }
+
     private async Task ToggleAttemptsAsync(WebhookDelivery delivery)
     {
         if (_attemptsDeliveryId == delivery.WebhookDeliveryId)
@@ -591,6 +742,56 @@ else
         {
             await logger.LogError(ex, "Error Loading Webhook Delivery Attempts {WebhookDeliveryId} {Error}", delivery.WebhookDeliveryId, ex.Message);
             _attemptsError = Localizer["Message.AttemptsLoadError"];
+        }
+    }
+
+    private IEnumerable<WebhookDelivery> FilteredDeliveries
+    {
+        get
+        {
+            var query = _deliveries.AsEnumerable();
+
+            if (!string.IsNullOrEmpty(_statusFilter)
+                && Enum.TryParse<WebhookDeliveryStatus>(_statusFilter, out var status))
+            {
+                query = query.Where(delivery => delivery.Status == status);
+            }
+
+            if (!string.IsNullOrWhiteSpace(_deliverySearch))
+            {
+                var term = _deliverySearch.Trim();
+                query = query.Where(delivery =>
+                    (delivery.EventType != null && delivery.EventType.Contains(term, StringComparison.OrdinalIgnoreCase))
+                    || (delivery.EndpointName != null && delivery.EndpointName.Contains(term, StringComparison.OrdinalIgnoreCase))
+                    || delivery.EventId.ToString().Contains(term, StringComparison.OrdinalIgnoreCase));
+            }
+
+            return query;
+        }
+    }
+
+    private int FilteredCount => FilteredDeliveries.Count();
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(FilteredCount / (double)Math.Max(1, _pageSize)));
+
+    private int SafePage => Math.Min(Math.Max(1, _currentPage), TotalPages);
+
+    private List<WebhookDelivery> PagedDeliveries =>
+        FilteredDeliveries.Skip((SafePage - 1) * _pageSize).Take(_pageSize).ToList();
+
+    private void PreviousPage()
+    {
+        if (SafePage > 1)
+        {
+            _currentPage = SafePage - 1;
+        }
+    }
+
+    private void NextPage()
+    {
+        if (SafePage < TotalPages)
+        {
+            _currentPage = SafePage + 1;
         }
     }
 

@@ -8,53 +8,44 @@ using System.Threading.Tasks;
 namespace StudioElf.Module.WebhookHub.Delivery
 {
     /// <summary>
-    /// Default destination validator. Rejects non-HTTPS schemes and non-public addresses,
-    /// including private, loopback, link-local, multicast, reserved and documentation ranges.
+    /// Default destination validator. Applies the explicit destination policy and rejects
+    /// non-public IP addresses, including private, loopback, link-local, multicast, reserved
+    /// and documentation ranges.
     /// </summary>
     public sealed class WebhookDestinationValidator : IWebhookDestinationValidator
     {
         private readonly Func<string, CancellationToken, Task<IPAddress[]>> _resolver;
+        private readonly WebhookDestinationPolicy _policy;
 
         /// <summary>
-        /// Initialises a validator using the supplied resolver or system DNS.
+        /// Initialises a validator using the supplied resolver or system DNS and policy.
         /// </summary>
-        public WebhookDestinationValidator(Func<string, CancellationToken, Task<IPAddress[]>> resolver = null)
+        public WebhookDestinationValidator(
+            Func<string, CancellationToken, Task<IPAddress[]>> resolver = null,
+            WebhookDestinationPolicy policy = null)
         {
             _resolver = resolver ?? ((host, cancellationToken) => Dns.GetHostAddressesAsync(host, cancellationToken));
+            _policy = policy ?? new WebhookDestinationPolicy();
+        }
+
+        public void ValidatePolicy(string destinationUrl)
+        {
+            if (string.IsNullOrWhiteSpace(destinationUrl)
+                || destinationUrl.Length > 2000
+                || !Uri.TryCreate(destinationUrl, UriKind.Absolute, out var destination))
+            {
+                throw new WebhookDestinationException("Destination URL is invalid.");
+            }
+
+            _policy.ValidateUri(destination, IsProhibited);
         }
 
         public async Task ValidateAsync(Uri destination, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(destination);
 
-            if (!destination.IsAbsoluteUri)
-            {
-                throw new WebhookDestinationException("Destination must be an absolute URI.");
-            }
-
-            if (!string.Equals(destination.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new WebhookDestinationException("Destination must use HTTPS.");
-            }
-
-            if (!string.IsNullOrEmpty(destination.UserInfo))
-            {
-                throw new WebhookDestinationException("Destination must not include credentials.");
-            }
-
-            var host = destination.DnsSafeHost;
-            if (string.IsNullOrWhiteSpace(host))
-            {
-                throw new WebhookDestinationException("Destination host is missing.");
-            }
-
-            if (string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase)
-                || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new WebhookDestinationException("Destination host is prohibited.");
-            }
-
-            await ResolveAndValidateAsync(host, cancellationToken);
+            _policy.ValidateUri(destination, IsProhibited);
+            await ResolveAndValidateAsync(destination.DnsSafeHost, cancellationToken);
         }
 
         public async Task<IReadOnlyList<IPAddress>> ResolveAndValidateAsync(string host, CancellationToken cancellationToken = default)

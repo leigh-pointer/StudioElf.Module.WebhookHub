@@ -158,6 +158,7 @@ namespace StudioElf.Module.WebhookHub.Repository
             WebhookDeliveryStatus status,
             int? statusCode,
             string error,
+            string failureCategory,
             DateTime lastAttemptUtc,
             DateTime? completedUtc,
             DateTime nextAttemptUtc,
@@ -176,6 +177,7 @@ namespace StudioElf.Module.WebhookHub.Repository
                         .SetProperty(item => item.Status, status)
                         .SetProperty(item => item.LastStatusCode, statusCode)
                         .SetProperty(item => item.LastError, error)
+                        .SetProperty(item => item.LastFailureCategory, failureCategory)
                         .SetProperty(item => item.LastAttemptUtc, lastAttemptUtc)
                         .SetProperty(item => item.CompletedUtc, completedUtc)
                         .SetProperty(item => item.NextAttemptUtc, nextAttemptUtc)
@@ -183,6 +185,33 @@ namespace StudioElf.Module.WebhookHub.Repository
                         .SetProperty(item => item.LeaseId, (Guid?)null)
                         .SetProperty(item => item.LeaseUntilUtc, (DateTime?)null)
                         .SetProperty(item => item.ModifiedOn, lastAttemptUtc),
+                    cancellationToken);
+
+            return affected == 1;
+        }
+
+        public async Task<bool> RequeueFailedDeliveryAsync(
+            int webhookDeliveryId,
+            int siteId,
+            DateTime nextAttemptUtc,
+            CancellationToken cancellationToken = default)
+        {
+            using var db = _factory.CreateDbContext();
+
+            // Conditional update prevents simultaneous manual retry requests from
+            // requeueing the same failed delivery twice.
+            var affected = await db.WebhookDelivery
+                .Where(item => item.WebhookDeliveryId == webhookDeliveryId
+                    && item.SiteId == siteId
+                    && item.Status == WebhookDeliveryStatus.Failed)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(item => item.Status, WebhookDeliveryStatus.RetryScheduled)
+                        .SetProperty(item => item.NextAttemptUtc, nextAttemptUtc)
+                        .SetProperty(item => item.CompletedUtc, (DateTime?)null)
+                        .SetProperty(item => item.LeaseId, (Guid?)null)
+                        .SetProperty(item => item.LeaseUntilUtc, (DateTime?)null)
+                        .SetProperty(item => item.ModifiedOn, nextAttemptUtc),
                     cancellationToken);
 
             return affected == 1;

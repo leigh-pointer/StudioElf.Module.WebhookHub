@@ -131,6 +131,60 @@ public class WebhookDestinationValidatorTests
     }
 
     [Fact]
+    public void ValidatePolicy_AcceptsHttpsHostWithoutDnsResolution()
+    {
+        var validator = new WebhookDestinationValidator((host, token) =>
+            Task.FromException<IPAddress[]>(new InvalidOperationException("DNS must not be called")));
+
+        validator.ValidatePolicy("https://unresolvable.example.invalid/hook");
+    }
+
+    [Fact]
+    public void ValidatePolicy_RejectsDisallowedPort()
+    {
+        var validator = new WebhookDestinationValidator();
+
+        Assert.Throws<WebhookDestinationException>(
+            () => validator.ValidatePolicy("https://example.com:8443/hook"));
+    }
+
+    [Fact]
+    public void ValidatePolicy_AllowsExplicitlyConfiguredPort()
+    {
+        var validator = new WebhookDestinationValidator(
+            null,
+            new WebhookDestinationPolicy(new[] { 443, 8443 }));
+
+        validator.ValidatePolicy("https://example.com:8443/hook");
+    }
+
+    [Theory]
+    [InlineData("http://example.com/hook")]
+    [InlineData("ftp://example.com/hook")]
+    [InlineData("https://localhost./hook")]
+    [InlineData("https://user:secret@example.com/hook")]
+    [InlineData("https://10.0.0.1/hook")]
+    [InlineData("https://[::1]/hook")]
+    [InlineData("not-a-url")]
+    public void ValidatePolicy_RejectsUnsafeDestinationsWithoutDns(string url)
+    {
+        var validator = new WebhookDestinationValidator((host, token) =>
+            Task.FromException<IPAddress[]>(new InvalidOperationException("DNS must not be called")));
+
+        Assert.Throws<WebhookDestinationException>(() => validator.ValidatePolicy(url));
+    }
+
+    [Fact]
+    public void ValidatePolicy_CanExplicitlyAllowHttpWithPortConfigured()
+    {
+        var validator = new WebhookDestinationValidator(
+            null,
+            new WebhookDestinationPolicy(new[] { 443, 80 }, requireHttps: false));
+
+        validator.ValidatePolicy("http://example.com/hook");
+    }
+
+    [Fact]
     public void CreateHandler_DisablesRedirectsAndUsesConnectValidation()
     {
         var handler = WebhookHttpClient.CreateHandler(new FakeDestinationValidator());

@@ -124,6 +124,7 @@ public class WebhookDeliveryClaimTests : IDisposable
             WebhookDeliveryStatus.Succeeded,
             200,
             null,
+            null,
             attemptUtc,
             attemptUtc,
             attemptUtc);
@@ -140,6 +141,7 @@ public class WebhookDeliveryClaimTests : IDisposable
             secondLease,
             WebhookDeliveryStatus.Succeeded,
             200,
+            null,
             null,
             attemptUtc,
             attemptUtc,
@@ -164,6 +166,7 @@ public class WebhookDeliveryClaimTests : IDisposable
             claimed.LeaseId!.Value,
             WebhookDeliveryStatus.Succeeded,
             204,
+            null,
             null,
             attemptUtc,
             attemptUtc,
@@ -197,6 +200,7 @@ public class WebhookDeliveryClaimTests : IDisposable
             WebhookDeliveryStatus.Failed,
             503,
             "HTTP status 503.",
+            "HttpStatus",
             attemptUtc,
             null,
             attemptUtc);

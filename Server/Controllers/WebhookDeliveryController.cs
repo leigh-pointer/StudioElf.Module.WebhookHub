@@ -27,7 +27,7 @@ namespace StudioElf.Module.WebhookHub.Controllers
 
         // GET: api/<controller>?moduleid=x
         [HttpGet]
-        [Authorize(Policy = PolicyNames.ViewModule)]
+        [Authorize]
         public async Task<IEnumerable<Models.WebhookDelivery>> Get(string moduleid)
         {
             if (int.TryParse(moduleid, out var moduleId) && IsAuthorizedEntityId(EntityNames.Module, moduleId))
@@ -42,7 +42,7 @@ namespace StudioElf.Module.WebhookHub.Controllers
 
         // GET: api/<controller>/5/attempts/6
         [HttpGet("{id}/attempts/{moduleid}")]
-        [Authorize(Policy = PolicyNames.ViewModule)]
+        [Authorize]
         public async Task<IEnumerable<Models.WebhookDeliveryAttempt>> GetAttempts(int id, int moduleid)
         {
             if (IsAuthorizedEntityId(EntityNames.Module, moduleid))
@@ -51,6 +51,27 @@ namespace StudioElf.Module.WebhookHub.Controllers
             }
 
             _logger.Log(LogLevel.Error, this, LogFunction.Security, "Unauthorized Webhook Delivery Attempt Get Attempt {WebhookDeliveryId} {ModuleId}", id, moduleid);
+            HttpContext.Response.StatusCode = (int)HttpStatusCode.Forbidden;
+            return null;
+        }
+
+        // POST api/<controller>/5/retry/6
+        [HttpPost("{id}/retry/{moduleid}")]
+        [Authorize]
+        public async Task<Models.WebhookDelivery> Retry(int id, int moduleid)
+        {
+            if (IsAuthorizedEntityId(EntityNames.Module, moduleid))
+            {
+                var delivery = await _deliveryService.RetryDeliveryAsync(id, moduleid);
+                if (delivery == null)
+                {
+                    HttpContext.Response.StatusCode = (int)HttpStatusCode.BadRequest;
+                }
+
+                return delivery;
+            }
+
+            _logger.Log(LogLevel.Error, this, LogFunction.Security, "Unauthorized Webhook Delivery Retry Attempt {WebhookDeliveryId} {ModuleId}", id, moduleid);
             HttpContext.Response.StatusCode = (int)HttpStatusCode.Forbidden;
             return null;
         }

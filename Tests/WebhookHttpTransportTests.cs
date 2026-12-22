@@ -23,7 +23,7 @@ public class WebhookHttpTransportTests
         var webhookEvent = CreateEvent();
         var delivery = CreateDelivery();
 
-        var result = await transport.SendAsync(webhookEvent, delivery, 30);
+        var result = await transport.SendAsync(webhookEvent, delivery, 30, TestSigningSecret.Secret);
 
         Assert.True(result.Succeeded);
         Assert.Equal(200, result.StatusCode);
@@ -57,7 +57,7 @@ public class WebhookHttpTransportTests
         var transport = CreateTransport(handler, new FakeDestinationValidator());
         var delivery = CreateDelivery("https://snapshot.example.com/hook");
 
-        await transport.SendAsync(CreateEvent(), delivery, 30);
+        await transport.SendAsync(CreateEvent(), delivery, 30, TestSigningSecret.Secret);
 
         Assert.Equal(new Uri("https://snapshot.example.com/hook"), Assert.Single(handler.Requests).RequestUri);
     }
@@ -73,7 +73,7 @@ public class WebhookHttpTransportTests
         var handler = RecordingHttpMessageHandler.Respond(statusCode);
         var transport = CreateTransport(handler, new FakeDestinationValidator());
 
-        var result = await transport.SendAsync(CreateEvent(), CreateDelivery(), 30);
+        var result = await transport.SendAsync(CreateEvent(), CreateDelivery(), 30, TestSigningSecret.Secret);
 
         Assert.False(result.Succeeded);
         Assert.Equal((int)statusCode, result.StatusCode);
@@ -93,7 +93,7 @@ public class WebhookHttpTransportTests
         });
         var transport = CreateTransport(handler, new FakeDestinationValidator(), new FixedTimeProvider(now));
 
-        var result = await transport.SendAsync(CreateEvent(), CreateDelivery(), 30);
+        var result = await transport.SendAsync(CreateEvent(), CreateDelivery(), 30, TestSigningSecret.Secret);
 
         Assert.False(result.Succeeded);
         Assert.Equal(429, result.StatusCode);
@@ -114,7 +114,7 @@ public class WebhookHttpTransportTests
         });
         var transport = CreateTransport(handler, new FakeDestinationValidator(), new FixedTimeProvider(now));
 
-        var result = await transport.SendAsync(CreateEvent(), CreateDelivery(), 30);
+        var result = await transport.SendAsync(CreateEvent(), CreateDelivery(), 30, TestSigningSecret.Secret);
 
         Assert.False(result.Succeeded);
         Assert.Equal(503, result.StatusCode);
@@ -127,7 +127,7 @@ public class WebhookHttpTransportTests
         var handler = RecordingHttpMessageHandler.Throw(new HttpRequestException("connect to https://secret.internal/hook failed"));
         var transport = CreateTransport(handler, new FakeDestinationValidator());
 
-        var result = await transport.SendAsync(CreateEvent(), CreateDelivery(), 30);
+        var result = await transport.SendAsync(CreateEvent(), CreateDelivery(), 30, TestSigningSecret.Secret);
 
         Assert.False(result.Succeeded);
         Assert.Null(result.StatusCode);
@@ -145,7 +145,7 @@ public class WebhookHttpTransportTests
         });
         var transport = CreateTransport(handler, new FakeDestinationValidator());
 
-        var result = await transport.SendAsync(CreateEvent(), CreateDelivery(), 1);
+        var result = await transport.SendAsync(CreateEvent(), CreateDelivery(), 1, TestSigningSecret.Secret);
 
         Assert.False(result.Succeeded);
         Assert.Null(result.StatusCode);
@@ -165,7 +165,7 @@ public class WebhookHttpTransportTests
         cancellation.CancelAfter(TimeSpan.FromMilliseconds(100));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => transport.SendAsync(CreateEvent(), CreateDelivery(), 30, cancellation.Token));
+            () => transport.SendAsync(CreateEvent(), CreateDelivery(), 30, TestSigningSecret.Secret, cancellation.Token));
     }
 
     [Fact]
@@ -175,7 +175,7 @@ public class WebhookHttpTransportTests
         var validator = new FakeDestinationValidator { Allow = false };
         var transport = CreateTransport(handler, validator);
 
-        var result = await transport.SendAsync(CreateEvent(), CreateDelivery(), 30);
+        var result = await transport.SendAsync(CreateEvent(), CreateDelivery(), 30, TestSigningSecret.Secret);
 
         Assert.False(result.Succeeded);
         Assert.True(result.IsPermanentFailure);
@@ -190,7 +190,7 @@ public class WebhookHttpTransportTests
         var validator = new FakeDestinationValidator();
         var transport = CreateTransport(handler, validator);
 
-        var result = await transport.SendAsync(CreateEvent(), CreateDelivery("not-a-url"), 30);
+        var result = await transport.SendAsync(CreateEvent(), CreateDelivery("not-a-url"), 30, TestSigningSecret.Secret);
 
         Assert.False(result.Succeeded);
         Assert.True(result.IsPermanentFailure);
@@ -207,7 +207,7 @@ public class WebhookHttpTransportTests
         var webhookEvent = CreateEvent();
         webhookEvent.Payload = "{not valid json";
 
-        var result = await transport.SendAsync(webhookEvent, CreateDelivery(), 30);
+        var result = await transport.SendAsync(webhookEvent, CreateDelivery(), 30, TestSigningSecret.Secret);
 
         Assert.False(result.Succeeded);
         Assert.True(result.IsPermanentFailure);

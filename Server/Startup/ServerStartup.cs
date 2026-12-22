@@ -10,6 +10,7 @@ using Oqtane.Infrastructure;
 using StudioElf.Module.WebhookHub.Delivery;
 using StudioElf.Module.WebhookHub.Events;
 using StudioElf.Module.WebhookHub.Repository;
+using StudioElf.Module.WebhookHub.Security;
 using StudioElf.Module.WebhookHub.Services;
 using StudioElf.WebhookHub.Abstractions;
 
@@ -51,7 +52,13 @@ namespace StudioElf.Module.WebhookHub.Startup
 
             // Phase 2.3 background delivery engine
             services.AddSingleton(sp => WebhookDeliveryWorkerOptions.FromConfiguration(sp.GetService<IConfigurationRoot>()));
-            services.AddSingleton<IWebhookDestinationValidator>(_ => new WebhookDestinationValidator());
+            services.AddSingleton(sp => WebhookSecurityOptions.FromConfiguration(sp.GetService<IConfigurationRoot>()));
+            services.AddSingleton<IWebhookDestinationValidator>(sp =>
+            {
+                var security = sp.GetRequiredService<WebhookSecurityOptions>();
+                return new WebhookDestinationValidator(null, new WebhookDestinationPolicy(security.AllowedPorts, security.RequireHttps));
+            });
+            services.AddSingleton<IWebhookSecretProtector, DataProtectionWebhookSecretProtector>();
             services.AddTransient<IWebhookHttpTransport, WebhookHttpTransport>();
             services.AddSingleton<WebhookRetryPolicy>();
             services.AddTransient<IWebhookDeliveryProcessor, WebhookDeliveryProcessor>();

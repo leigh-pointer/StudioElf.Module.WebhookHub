@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using Oqtane.Models;
+using StudioElf.Module.WebhookHub.Delivery;
 using StudioElf.Module.WebhookHub.Services;
 using WebhookEndpointEntity = StudioElf.Module.WebhookHub.Models.WebhookEndpoint;
 
@@ -38,7 +39,103 @@ public class WebhookEndpointServiceTests
 
         Assert.Null(saved);
         Assert.Empty(endpoints.Endpoints);
-        Assert.Contains(log.Entries, entry => entry.Message.Contains("Non-HTTPS"));
+        Assert.Contains(log.Entries, entry => entry.Message.Contains("Security Validation Failed"));
+    }
+
+    [Fact]
+    public async Task AddEndpointAsync_RejectsDisallowedPort()
+    {
+        var (service, endpoints, log) = CreateService();
+        var endpoint = CreateEndpoint();
+        endpoint.Url = "https://example.com:8443/hook";
+
+        Assert.Null(await service.AddEndpointAsync(endpoint, _moduleId));
+        Assert.Empty(endpoints.Endpoints);
+        Assert.Contains(log.Entries, entry => entry.Message.Contains("Security Validation Failed"));
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_GeneratesProtectedOneTimeSecret()
+    {
+        var (service, endpoints, log) = CreateService();
+        var existing = await endpoints.AddEndpointAsync(CreateEndpoint());
+
+        var result = await service.RotateSecretAsync(existing.WebhookEndpointId, _moduleId);
+
+        Assert.NotNull(result);
+        Assert.Equal(existing.WebhookEndpointId, result!.WebhookEndpointId);
+        Assert.Equal(64, result.Secret.Length);
+        Assert.True(existing.HasSecret);
+        Assert.NotEqual(result.Secret, existing.ProtectedSecret);
+        Assert.Equal(result.Secret, new FakeSecretProtector().Unprotect(existing.ProtectedSecret));
+        Assert.DoesNotContain(log.Entries, entry => entry.Message.Contains(result.Secret));
+        Assert.Contains(log.Entries, entry => entry.Message.Contains("Generated"));
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_ReplacesPreviousSecretAndAuditsRotation()
+    {
+        var (service, endpoints, log) = CreateService();
+        var existing = await endpoints.AddEndpointAsync(CreateEndpoint());
+        var first = await service.RotateSecretAsync(existing.WebhookEndpointId, _moduleId);
+
+        var second = await service.RotateSecretAsync(existing.WebhookEndpointId, _moduleId);
+
+        Assert.NotNull(first);
+        Assert.NotNull(second);
+        Assert.NotEqual(first!.Secret, second!.Secret);
+        Assert.Equal(second.Secret, new FakeSecretProtector().Unprotect(existing.ProtectedSecret));
+        Assert.DoesNotContain(log.Entries, entry => entry.Message.Contains(second.Secret));
+        Assert.Contains(log.Entries, entry => entry.Message.Contains("Rotated"));
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_RequiresManageSecurityPermission()
+    {
+        var (service, endpoints, _) = CreateService(authorized: false, configurePermissions: permissions =>
+        {
+            permissions.Permissions["ManageSecurity"] = false;
+            permissions.Permissions["Edit"] = false;
+            permissions.Permissions["View"] = true;
+        });
+        var existing = await endpoints.AddEndpointAsync(CreateEndpoint());
+
+        Assert.Null(await service.RotateSecretAsync(existing.WebhookEndpointId, _moduleId));
+        Assert.False(existing.HasSecret);
+    }
+
+    [Fact]
+    public async Task RotateSecretAsync_AllowsManageSecurityWithoutEdit()
+    {
+        var (service, endpoints, _) = CreateService(authorized: false, configurePermissions: permissions =>
+        {
+            permissions.Permissions["ManageSecurity"] = true;
+            permissions.Permissions["Edit"] = false;
+        });
+        var existing = await endpoints.AddEndpointAsync(CreateEndpoint());
+
+        var result = await service.RotateSecretAsync(existing.WebhookEndpointId, _moduleId);
+
+        Assert.NotNull(result);
+        Assert.True(existing.HasSecret);
+    }
+
+    [Fact]
+    public async Task ManageEndpointsPermission_AllowsManagementWithoutEdit()
+    {
+        var (service, endpoints, _) = CreateService(authorized: false, configurePermissions: permissions =>
+        {
+            permissions.Permissions["ManageEndpoints"] = true;
+            permissions.Permissions["ManageSecurity"] = false;
+            permissions.Permissions["Edit"] = false;
+        });
+
+        var added = await service.AddEndpointAsync(CreateEndpoint(), _moduleId);
+
+        Assert.NotNull(added);
+        Assert.Single(endpoints.Endpoints);
+        var existing = endpoints.Endpoints[0];
+        Assert.Null(await service.RotateSecretAsync(existing.WebhookEndpointId, _moduleId));
     }
 
     [Fact]
@@ -131,13 +228,19 @@ public class WebhookEndpointServiceTests
     }
 
     private static (WebhookEndpointService Service, FakeWebhookEndpointRepository Endpoints, RecordingLogManager Log) CreateService(
-        bool authorized = true)
+        bool authorized = true,
+        Action<FakeUserPermissions>? configurePermissions = null)
     {
         var endpoints = new FakeWebhookEndpointRepository();
         var log = new RecordingLogManager();
+        var permissions = new FakeUserPermissions { Authorized = authorized };
+        configurePermissions?.Invoke(permissions);
+
         var service = new WebhookEndpointService(
             endpoints,
-            new FakeUserPermissions { Authorized = authorized },
+            new WebhookDestinationValidator(),
+            new FakeSecretProtector(),
+            permissions,
             new FakeTenantManager { Alias = new Alias { AliasId = 1, TenantId = 1, SiteId = _siteId } },
             log,
             TestHttpContext.CreateAccessor());

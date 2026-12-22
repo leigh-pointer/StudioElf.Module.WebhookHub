@@ -16,18 +16,15 @@ namespace StudioElf.Module.WebhookHub.Delivery
     public sealed class WebhookDeliveryWorker : BackgroundService
     {
         private readonly IServiceScopeFactory _scopeFactory;
-        private readonly ILogManager _logger;
         private readonly WebhookDeliveryWorkerOptions _options;
         private readonly TimeProvider _timeProvider;
 
         public WebhookDeliveryWorker(
             IServiceScopeFactory scopeFactory,
-            ILogManager logger,
             WebhookDeliveryWorkerOptions options,
             TimeProvider timeProvider)
         {
             _scopeFactory = scopeFactory;
-            _logger = logger;
             _options = options;
             _timeProvider = timeProvider;
         }
@@ -50,12 +47,7 @@ namespace StudioElf.Module.WebhookHub.Delivery
                 }
                 catch (Exception exception)
                 {
-                    _logger.Log(
-                        LogLevel.Error,
-                        this,
-                        LogFunction.Other,
-                        exception,
-                        "Webhook delivery worker cycle failed");
+                    LogCycleFailure(exception);
                 }
 
                 if (stoppingToken.IsCancellationRequested)
@@ -90,6 +82,7 @@ namespace StudioElf.Module.WebhookHub.Delivery
             var tenantRepository = scope.ServiceProvider.GetRequiredService<ITenantRepository>();
             var tenantManager = scope.ServiceProvider.GetRequiredService<ITenantManager>();
             var processor = scope.ServiceProvider.GetRequiredService<IWebhookDeliveryProcessor>();
+            var logger = scope.ServiceProvider.GetRequiredService<ILogManager>();
 
             var batchSize = Math.Max(1, _options.BatchSize);
             var totalProcessed = 0;
@@ -109,7 +102,7 @@ namespace StudioElf.Module.WebhookHub.Delivery
                 }
                 catch (Exception exception)
                 {
-                    _logger.Log(
+                    logger.Log(
                         LogLevel.Error,
                         this,
                         LogFunction.Other,
@@ -120,6 +113,25 @@ namespace StudioElf.Module.WebhookHub.Delivery
             }
 
             return totalProcessed;
+        }
+
+        private void LogCycleFailure(Exception exception)
+        {
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var logger = scope.ServiceProvider.GetRequiredService<ILogManager>();
+                logger.Log(
+                    LogLevel.Error,
+                    this,
+                    LogFunction.Other,
+                    exception,
+                    "Webhook delivery worker cycle failed");
+            }
+            catch
+            {
+                // Logging must never terminate the background worker loop.
+            }
         }
     }
 }

@@ -11,6 +11,12 @@ using WebhookSubscriptionEntity = StudioElf.Module.WebhookHub.Models.WebhookSubs
 
 namespace StudioElf.Module.WebhookHub.Tests;
 
+internal static class TestSigningSecret
+{
+    public const string Secret = "test-signing-secret";
+    public const string Protected = FakeSecretProtector.Prefix + Secret;
+}
+
 internal sealed class DeliveryTestDatabase : IDisposable
 {
     public DeliveryTestDatabase(DateTimeOffset? startUtc = null)
@@ -66,7 +72,8 @@ internal sealed class DeliveryTestDatabase : IDisposable
         int siteId = 1,
         string url = "https://example.com/hook",
         int timeoutSeconds = 30,
-        bool isEnabled = true)
+        bool isEnabled = true,
+        bool withSecret = true)
     {
         return await Endpoints.AddEndpointAsync(new WebhookEndpointEntity
         {
@@ -74,7 +81,8 @@ internal sealed class DeliveryTestDatabase : IDisposable
             Name = "Test Endpoint",
             Url = url,
             IsEnabled = isEnabled,
-            TimeoutSeconds = timeoutSeconds
+            TimeoutSeconds = timeoutSeconds,
+            ProtectedSecret = withSecret ? TestSigningSecret.Protected : null
         });
     }
 
@@ -101,7 +109,10 @@ internal sealed class DeliveryTestDatabase : IDisposable
         WebhookDeliveryStatus status = WebhookDeliveryStatus.Pending,
         DateTime? nextAttemptUtc = null,
         DateTime? leaseUntilUtc = null,
-        Guid? leaseId = null)
+        Guid? leaseId = null,
+        int attemptCount = 0,
+        string? lastError = null,
+        string? lastFailureCategory = null)
     {
         return await Deliveries.AddDeliveryAsync(new WebhookDeliveryEntity
         {
@@ -110,7 +121,9 @@ internal sealed class DeliveryTestDatabase : IDisposable
             WebhookSubscriptionId = subscriptionId,
             DestinationUrl = destinationUrl,
             Status = status,
-            AttemptCount = 0,
+            AttemptCount = attemptCount,
+            LastError = lastError,
+            LastFailureCategory = lastFailureCategory,
             NextAttemptUtc = nextAttemptUtc ?? TimeProvider.GetUtcNow().UtcDateTime.AddSeconds(-1),
             LeaseUntilUtc = leaseUntilUtc,
             LeaseId = leaseId

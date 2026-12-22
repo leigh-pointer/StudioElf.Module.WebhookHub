@@ -31,5 +31,15 @@ namespace StudioElf.Module.WebhookHub.Services
                 CreateAuthorizationPolicyUrl($"{Apiurl}/{WebhookDeliveryId}/attempts/{ModuleId}", EntityNames.Module, ModuleId),
                 new List<Models.WebhookDeliveryAttempt>());
         }
+
+        public async Task<Models.WebhookDelivery> RetryDeliveryAsync(
+            int WebhookDeliveryId,
+            int ModuleId,
+            CancellationToken cancellationToken = default)
+        {
+            return await PostJsonAsync<object, Models.WebhookDelivery>(
+                CreateAuthorizationPolicyUrl($"{Apiurl}/{WebhookDeliveryId}/retry/{ModuleId}", EntityNames.Module, ModuleId),
+                new object());
+        }
     }
 }

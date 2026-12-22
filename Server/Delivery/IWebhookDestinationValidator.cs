@@ -12,7 +12,13 @@ namespace StudioElf.Module.WebhookHub.Delivery
     public interface IWebhookDestinationValidator
     {
         /// <summary>
-        /// Validates a destination URI: absolute HTTPS only and every resolved address public.
+        /// Validates destination syntax and policy without DNS resolution: absolute URI,
+        /// HTTPS enforcement, credentials, allowed ports, localhost and IP literals.
+        /// </summary>
+        void ValidatePolicy(string destinationUrl);
+
+        /// <summary>
+        /// Validates a destination URI: policy plus resolution of every address.
         /// </summary>
         Task ValidateAsync(Uri destination, CancellationToken cancellationToken = default);
 

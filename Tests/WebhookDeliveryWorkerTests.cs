@@ -203,7 +203,6 @@ public class WebhookDeliveryWorkerTests
         var provider = services.BuildServiceProvider();
         var worker = new WebhookDeliveryWorker(
             provider.GetRequiredService<IServiceScopeFactory>(),
-            log,
             workerOptions,
             provider.GetRequiredService<TimeProvider>());
 

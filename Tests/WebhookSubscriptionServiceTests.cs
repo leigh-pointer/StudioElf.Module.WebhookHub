@@ -119,6 +119,38 @@ public class WebhookSubscriptionServiceTests
     }
 
     [Fact]
+    public async Task AddSubscriptionAsync_AllowsManageSubscriptionsWithoutEdit()
+    {
+        var (service, subscriptions, endpoints, _, _) = CreateService(authorized: false, configurePermissions: permissions =>
+        {
+            permissions.Permissions["View"] = true;
+            permissions.Permissions["Edit"] = false;
+            permissions.Permissions["ManageSubscriptions"] = true;
+        });
+        var endpoint = await AddEndpointAsync(endpoints, _siteId);
+
+        var saved = await service.AddSubscriptionAsync(CreateSubscription(endpoint.WebhookEndpointId), _moduleId);
+
+        Assert.NotNull(saved);
+        Assert.Single(subscriptions.Subscriptions);
+    }
+
+    [Fact]
+    public async Task AddSubscriptionAsync_DeniesWithoutManageSubscriptionsOrEdit()
+    {
+        var (service, subscriptions, endpoints, _, _) = CreateService(authorized: false, configurePermissions: permissions =>
+        {
+            permissions.Permissions["View"] = true;
+            permissions.Permissions["Edit"] = false;
+            permissions.Permissions["ManageSubscriptions"] = false;
+        });
+        var endpoint = await AddEndpointAsync(endpoints, _siteId);
+
+        Assert.Null(await service.AddSubscriptionAsync(CreateSubscription(endpoint.WebhookEndpointId), _moduleId));
+        Assert.Empty(subscriptions.Subscriptions);
+    }
+
+    [Fact]
     public async Task GetRegisteredEventTypesAsync_ReturnsSortedRegisteredTypes()
     {
         var (service, _, _, _, _) = CreateService();
@@ -154,7 +186,9 @@ public class WebhookSubscriptionServiceTests
         FakeWebhookSubscriptionRepository Subscriptions,
         FakeWebhookEndpointRepository Endpoints,
         WebhookEventRegistry Registry,
-        RecordingLogManager Log) CreateService(bool authorized = true)
+        RecordingLogManager Log) CreateService(
+            bool authorized = true,
+            Action<FakeUserPermissions>? configurePermissions = null)
     {
         var subscriptions = new FakeWebhookSubscriptionRepository();
         var endpoints = new FakeWebhookEndpointRepository();
@@ -162,12 +196,14 @@ public class WebhookSubscriptionServiceTests
         registry.Register<TestEvent>("contact.created");
         registry.Register<OrderEvent>("order.placed");
         var log = new RecordingLogManager();
+        var permissions = new FakeUserPermissions { Authorized = authorized };
+        configurePermissions?.Invoke(permissions);
 
         var service = new WebhookSubscriptionService(
             subscriptions,
             endpoints,
             registry,
-            new FakeUserPermissions { Authorized = authorized },
+            permissions,
             new FakeTenantManager { Alias = new Alias { AliasId = 1, TenantId = 1, SiteId = _siteId } },
             log,
             TestHttpContext.CreateAccessor());

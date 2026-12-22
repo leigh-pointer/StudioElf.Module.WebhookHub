@@ -345,4 +345,67 @@
   <data name="Message.AttemptsLoadError" xml:space="preserve">
     <value>Error loading delivery attempts.</value>
   </data>
+  <data name="Secret" xml:space="preserve">
+    <value>Secret</value>
+  </data>
+  <data name="SecretConfigured" xml:space="preserve">
+    <value>Configured</value>
+  </data>
+  <data name="SecretNotConfigured" xml:space="preserve">
+    <value>Not configured</value>
+  </data>
+  <data name="GenerateSecret" xml:space="preserve">
+    <value>Generate secret</value>
+  </data>
+  <data name="RotateSecret" xml:space="preserve">
+    <value>Rotate secret</value>
+  </data>
+  <data name="NewSecretTitle" xml:space="preserve">
+    <value>New signing secret for</value>
+  </data>
+  <data name="NewSecretWarning" xml:space="preserve">
+    <value>Copy this secret now and store it securely. It will not be shown again. Receivers use it to verify HMAC-SHA256 signatures.</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="StatusFilter" xml:space="preserve">
+    <value>Status filter</value>
+  </data>
+  <data name="AllStatuses" xml:space="preserve">
+    <value>All statuses</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="SearchPlaceholder" xml:space="preserve">
+    <value>Event type, endpoint or event ID</value>
+  </data>
+  <data name="PageSize" xml:space="preserve">
+    <value>Rows per page</value>
+  </data>
+  <data name="Created" xml:space="preserve">
+    <value>Created (UTC)</value>
+  </data>
+  <data name="FailureCategory" xml:space="preserve">
+    <value>Failure category</value>
+  </data>
+  <data name="PageOf" xml:space="preserve">
+    <value>Page {0} of {1} ({2} deliveries)</value>
+  </data>
+  <data name="Previous" xml:space="preserve">
+    <value>Previous</value>
+  </data>
+  <data name="Next" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="Message.SecretError" xml:space="preserve">
+    <value>The endpoint secret could not be generated. Check permissions and try again.</value>
+  </data>
+  <data name="Message.RetryError" xml:space="preserve">
+    <value>The delivery could not be retried. It may no longer be eligible or its endpoint configuration may be invalid.</value>
+  </data>
 </root>

@@ -14,7 +14,7 @@ This is feasible but constrained. Oqtane is not a general event bus:
 - There is no durability, retry or cross-node distribution in the event mechanism itself.
 
 A Hub subscriber must therefore persist events immediately and perform delivery outside
-the originating operation. That matches the planned Phase 2 outbox architecture.
+the originating operation. That matches the existing durable delivery pipeline.
 
 ## Mechanism
 
@@ -84,7 +84,9 @@ requires a process restart or cache eviction before discovery changes take effec
 
 ## Proposed bridge (not implemented)
 
-This is a distinct integration workstream, sequenced after Phase 2.5. It is not part of the Phase 2 delivery pipeline. The following design is recorded for that workstream; no runtime code exists yet.
+This is a distinct integration workstream, sequenced after Phase 3 as the next planned
+workstream. It is not part of the Phase 2 delivery pipeline or Phase 3 security work. The
+following design is recorded for that workstream; no runtime code exists yet.
 
 - Add `OqtaneEventSubscriber : IEventSubscriber` to the Hub server assembly.
 - Capture actions: `Create`, `Update`, `Delete`, `Login`, `Logout`, `Download`.
@@ -109,8 +111,8 @@ This is a distinct integration workstream, sequenced after Phase 2.5. It is not 
 - Await persistence inside `EntityChanged` so the event is durable before the framework
   operation returns. Do not perform external HTTP delivery in the handler.
 - Log and swallow capture failures so framework operations are unaffected.
-- Delivery remains the responsibility of the Phase 2 outbox, subscription matching and
-  delivery engine.
+- Delivery remains the responsibility of the existing outbox, subscription matching,
+  retry, signing and destination validation pipeline.
 
 Module business events continue to use `IWebhookEventPublisher`. Framework event capture
 is complementary: it observes platform entity changes, while the publishing contract

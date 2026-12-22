@@ -3,6 +3,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -45,6 +46,7 @@ public class WebhookDeliveryProcessorTests : IDisposable
             _database.Endpoints,
             _database.Attempts,
             transport,
+            new FakeSecretProtector(),
             new WebhookRetryPolicy(effectiveOptions),
             _log,
             _database.TimeProvider,
@@ -86,7 +88,15 @@ public class WebhookDeliveryProcessorTests : IDisposable
         var request = Assert.Single(handler.Requests);
         Assert.Equal(HttpMethod.Post, request.Method);
         Assert.Equal(new Uri(delivery.DestinationUrl), request.RequestUri);
-        Assert.Equal(webhookEvent.EventId.ToString(), request.Headers[WebhookHttpTransport.EventIdHeader]);
+        Assert.Equal(webhookEvent.EventId.ToString(), request.Headers[WebhookSignature.EventIdHeader]);
+        Assert.Equal(webhookEvent.EventId.ToString(), request.Headers[WebhookSignature.LegacyEventIdHeader]);
+
+        var timestamp = long.Parse(request.Headers[WebhookSignature.TimestampHeader]);
+        var expectedSignature = WebhookSignature.CreateSignatureHeader(
+            Encoding.UTF8.GetBytes(request.Body),
+            TestSigningSecret.Secret,
+            timestamp);
+        Assert.Equal(expectedSignature, request.Headers[WebhookSignature.SignatureHeader]);
 
         using var document = JsonDocument.Parse(request.Body);
         Assert.Equal(webhookEvent.EventId, document.RootElement.GetProperty("eventId").GetGuid());
@@ -140,6 +150,8 @@ public class WebhookDeliveryProcessorTests : IDisposable
         Assert.False(attempt.Success);
         Assert.Equal(503, attempt.HttpStatusCode);
         Assert.Equal("HTTP status 503.", attempt.Error);
+        Assert.Equal(WebhookFailureCategories.HttpStatus, retried.LastFailureCategory);
+        Assert.Equal(WebhookFailureCategories.HttpStatus, attempt.FailureCategory);
     }
 
     [Fact]
@@ -179,6 +191,7 @@ public class WebhookDeliveryProcessorTests : IDisposable
         Assert.Equal(WebhookDeliveryStatus.RetryScheduled, persisted.Status);
         Assert.Null(persisted.LastStatusCode);
         Assert.Equal("Network error.", persisted.LastError);
+        Assert.Equal(WebhookFailureCategories.Network, persisted.LastFailureCategory);
         Assert.Null(persisted.CompletedUtc);
         Assert.Equal(now.AddSeconds(30), persisted.NextAttemptUtc);
         Assert.Null(persisted.LeaseId);
@@ -339,6 +352,7 @@ public class WebhookDeliveryProcessorTests : IDisposable
         var persisted = await _database.Deliveries.GetDeliveryAsync(delivery.WebhookDeliveryId, 1);
         Assert.Equal(WebhookDeliveryStatus.Failed, persisted.Status);
         Assert.StartsWith("Destination rejected", persisted.LastError, StringComparison.Ordinal);
+        Assert.Equal(WebhookFailureCategories.Security, persisted.LastFailureCategory);
         Assert.Empty(handler.Requests);
         Assert.Equal(1, persisted.AttemptCount);
 
@@ -346,6 +360,73 @@ public class WebhookDeliveryProcessorTests : IDisposable
         Assert.False(attempt.Success);
         Assert.Null(attempt.HttpStatusCode);
         Assert.StartsWith("Destination rejected", attempt.Error, StringComparison.Ordinal);
+        Assert.Equal(WebhookFailureCategories.Security, attempt.FailureCategory);
+    }
+
+    [Fact]
+    public async Task ProcessBatchAsync_MissingEndpointSecretMarksFailedWithoutSending()
+    {
+        var (_, endpoint, _, delivery) = await _database.SeedFullDeliveryAsync();
+        endpoint.ProtectedSecret = null;
+        await _database.Endpoints.UpdateEndpointAsync(endpoint);
+        var handler = RecordingHttpMessageHandler.Respond(HttpStatusCode.OK);
+        var processor = CreateProcessor(handler);
+
+        await processor.ProcessBatchAsync(10);
+
+        var persisted = await _database.Deliveries.GetDeliveryAsync(delivery.WebhookDeliveryId, 1);
+        Assert.Equal(WebhookDeliveryStatus.Failed, persisted.Status);
+        Assert.Equal("Endpoint secret is not configured.", persisted.LastError);
+        Assert.Equal(WebhookFailureCategories.Configuration, persisted.LastFailureCategory);
+        Assert.Empty(handler.Requests);
+
+        var attempt = Assert.Single(await _database.Attempts.GetAttemptsAsync(delivery.WebhookDeliveryId, 1));
+        Assert.Equal(WebhookFailureCategories.Configuration, attempt.FailureCategory);
+    }
+
+    [Fact]
+    public async Task ProcessBatchAsync_UndecryptableSecretMarksFailedWithoutRevealingDetails()
+    {
+        var (_, endpoint, _, delivery) = await _database.SeedFullDeliveryAsync();
+        endpoint.ProtectedSecret = "corrupt-protected-value";
+        await _database.Endpoints.UpdateEndpointAsync(endpoint);
+        var handler = RecordingHttpMessageHandler.Respond(HttpStatusCode.OK);
+        var processor = CreateProcessor(handler);
+
+        await processor.ProcessBatchAsync(10);
+
+        var persisted = await _database.Deliveries.GetDeliveryAsync(delivery.WebhookDeliveryId, 1);
+        Assert.Equal(WebhookDeliveryStatus.Failed, persisted.Status);
+        Assert.Equal("Endpoint secret could not be decrypted.", persisted.LastError);
+        Assert.Equal(WebhookFailureCategories.Security, persisted.LastFailureCategory);
+        Assert.DoesNotContain("corrupt-protected-value", persisted.LastError);
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
+    public async Task ProcessBatchAsync_RotationDuringQueuedDeliveryUsesCurrentSecret()
+    {
+        var (_, endpoint, _, delivery) = await _database.SeedFullDeliveryAsync();
+        const string rotatedSecret = "rotated-signing-secret";
+        endpoint.ProtectedSecret = FakeSecretProtector.Prefix + rotatedSecret;
+        await _database.Endpoints.UpdateEndpointAsync(endpoint);
+        var handler = RecordingHttpMessageHandler.Respond(HttpStatusCode.OK);
+        var processor = CreateProcessor(handler);
+
+        await processor.ProcessBatchAsync(10);
+
+        var persisted = await _database.Deliveries.GetDeliveryAsync(delivery.WebhookDeliveryId, 1);
+        Assert.Equal(WebhookDeliveryStatus.Succeeded, persisted.Status);
+
+        var request = Assert.Single(handler.Requests);
+        var timestamp = long.Parse(request.Headers[WebhookSignature.TimestampHeader]);
+        var body = Encoding.UTF8.GetBytes(request.Body);
+        Assert.Equal(
+            WebhookSignature.CreateSignatureHeader(body, rotatedSecret, timestamp),
+            request.Headers[WebhookSignature.SignatureHeader]);
+        Assert.NotEqual(
+            WebhookSignature.CreateSignatureHeader(body, TestSigningSecret.Secret, timestamp),
+            request.Headers[WebhookSignature.SignatureHeader]);
     }
 
     [Fact]

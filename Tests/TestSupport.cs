@@ -18,6 +18,7 @@ using Oqtane.Security;
 using StudioElf.Module.WebhookHub.Delivery;
 using StudioElf.Module.WebhookHub.Events;
 using StudioElf.Module.WebhookHub.Repository;
+using StudioElf.Module.WebhookHub.Security;
 using StudioElf.Module.WebhookHub.Services;
 using WebhookDeliveryEntity = StudioElf.Module.WebhookHub.Models.WebhookDelivery;
 using WebhookEndpointEntity = StudioElf.Module.WebhookHub.Models.WebhookEndpoint;
@@ -272,19 +273,50 @@ internal sealed class FakeUserPermissions : IUserPermissions
 {
     public bool Authorized { get; set; } = true;
 
-    public bool IsAuthorized(ClaimsPrincipal user, int siteId, string entityName, int entityId, string permissionName, string roles) => Authorized;
+    public Dictionary<string, bool> Permissions { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    public bool IsAuthorized(ClaimsPrincipal user, int siteId, string entityName, int entityId, string permissionName) => Authorized;
+    private bool Check(string permissionName)
+    {
+        if (permissionName != null && Permissions.TryGetValue(permissionName, out var allowed))
+        {
+            return allowed;
+        }
+
+        return Authorized;
+    }
+
+    public bool IsAuthorized(ClaimsPrincipal user, int siteId, string entityName, int entityId, string permissionName, string roles) => Check(permissionName);
+
+    public bool IsAuthorized(ClaimsPrincipal user, int siteId, string entityName, int entityId, string permissionName) => Check(permissionName);
 
     public bool IsAuthorized(ClaimsPrincipal user, string permissionName, List<Permission> permissions) => Authorized;
 
-    public bool IsAuthorized(ClaimsPrincipal user, string permissionName, string permissions) => Authorized;
+    public bool IsAuthorized(ClaimsPrincipal user, string permissionName, string permissions) => Check(permissionName);
 
     public User GetUser(ClaimsPrincipal user) => new();
 
     public User GetUser() => new();
 
-    public bool IsAuthorized(ClaimsPrincipal user, string entityName, int entityId, string permissionName) => Authorized;
+    public bool IsAuthorized(ClaimsPrincipal user, string entityName, int entityId, string permissionName) => Check(permissionName);
+}
+
+internal sealed class FakeSecretProtector : IWebhookSecretProtector
+{
+    public const string Prefix = "protected:";
+
+    public static string ProtectStatic(string secret) => Prefix + secret;
+
+    public string Protect(string secret) => Prefix + secret;
+
+    public string Unprotect(string protectedSecret)
+    {
+        if (protectedSecret == null || !protectedSecret.StartsWith(Prefix, StringComparison.Ordinal))
+        {
+            throw new System.Security.Cryptography.CryptographicException("Key not found.");
+        }
+
+        return protectedSecret.Substring(Prefix.Length);
+    }
 }
 
 internal static class TestHttpContext
@@ -381,6 +413,21 @@ internal sealed class FakeDestinationValidator : IWebhookDestinationValidator
     public bool Allow { get; set; } = true;
 
     public List<Uri> ValidatedUris { get; } = new();
+
+    public void ValidatePolicy(string destinationUrl)
+    {
+        if (!Allow)
+        {
+            throw new WebhookDestinationException("Destination rejected.");
+        }
+
+        if (!Uri.TryCreate(destinationUrl, UriKind.Absolute, out var uri))
+        {
+            throw new WebhookDestinationException("Destination URL is invalid.");
+        }
+
+        ValidatedUris.Add(uri);
+    }
 
     public Task ValidateAsync(Uri destination, CancellationToken cancellationToken = default)
     {

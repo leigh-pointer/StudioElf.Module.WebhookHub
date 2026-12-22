@@ -62,5 +62,15 @@ namespace StudioElf.Module.WebhookHub.Services
             await DeleteAsync(
                 CreateAuthorizationPolicyUrl($"{Apiurl}/{WebhookEndpointId}/{ModuleId}", EntityNames.Module, ModuleId));
         }
+
+        public async Task<Models.WebhookEndpointSecretResult> RotateSecretAsync(
+            int WebhookEndpointId,
+            int ModuleId,
+            CancellationToken cancellationToken = default)
+        {
+            return await PostJsonAsync<object, Models.WebhookEndpointSecretResult>(
+                CreateAuthorizationPolicyUrl($"{Apiurl}/{WebhookEndpointId}/secret/{ModuleId}", EntityNames.Module, ModuleId),
+                new object());
+        }
     }
 }
