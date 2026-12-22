@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Oqtane.Models;
 using StudioElf.Module.WebhookHub.Events;
 using StudioElf.Module.WebhookHub.Services;
+using StudioElf.WebhookHub.Abstractions;
 using WebhookEndpointEntity = StudioElf.Module.WebhookHub.Models.WebhookEndpoint;
 using WebhookSubscriptionEntity = StudioElf.Module.WebhookHub.Models.WebhookSubscription;
 
@@ -172,6 +173,33 @@ public class WebhookSubscriptionServiceTests
     }
 
     [Fact]
+    public async Task GetEventTypesAsync_ReturnsSchemaVersionAndMetadata()
+    {
+        var (service, _, _, _, _) = CreateService();
+
+        var eventTypes = await service.GetEventTypesAsync(_moduleId);
+
+        Assert.Equal(2, eventTypes.Count);
+        Assert.Equal("contact.created", eventTypes[0].EventType);
+        Assert.Equal(2, eventTypes[0].SchemaVersion);
+        Assert.Equal("Contact created", eventTypes[0].DisplayName);
+        Assert.Equal("Published after contact creation.", eventTypes[0].Description);
+        Assert.Equal("Test.Publisher", eventTypes[0].Publisher);
+        Assert.Equal("order.placed", eventTypes[1].EventType);
+        Assert.Equal(1, eventTypes[1].SchemaVersion);
+        Assert.Null(eventTypes[1].DisplayName);
+    }
+
+    [Fact]
+    public async Task GetEventTypesAsync_UnauthorizedReturnsEmpty()
+    {
+        var (service, _, _, _, log) = CreateService(authorized: false);
+
+        Assert.Empty(await service.GetEventTypesAsync(_moduleId));
+        Assert.Contains(log.Entries, entry => entry.Message.Contains("Unauthorized"));
+    }
+
+    [Fact]
     public async Task GetSubscriptionAsync_IsSiteScoped()
     {
         var (service, subscriptions, endpoints, _, _) = CreateService();
@@ -192,9 +220,17 @@ public class WebhookSubscriptionServiceTests
     {
         var subscriptions = new FakeWebhookSubscriptionRepository();
         var endpoints = new FakeWebhookEndpointRepository();
-        var registry = new WebhookEventRegistry();
-        registry.Register<TestEvent>("contact.created");
-        registry.Register<OrderEvent>("order.placed");
+        var registry = new WebhookEventRegistry(new[]
+        {
+            new WebhookEventRegistration(
+                typeof(TestEvent),
+                "contact.created",
+                2,
+                "Contact created",
+                "Published after contact creation.",
+                "Test.Publisher"),
+            new WebhookEventRegistration(typeof(OrderEvent), "order.placed", 1)
+        });
         var log = new RecordingLogManager();
         var permissions = new FakeUserPermissions { Authorized = authorized };
         configurePermissions?.Invoke(permissions);

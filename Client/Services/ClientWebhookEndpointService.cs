@@ -72,5 +72,15 @@ namespace StudioElf.Module.WebhookHub.Services
                 CreateAuthorizationPolicyUrl($"{Apiurl}/{WebhookEndpointId}/secret/{ModuleId}", EntityNames.Module, ModuleId),
                 new object());
         }
+
+        public async Task<Models.WebhookEndpointTestResult> TestEndpointAsync(
+            int WebhookEndpointId,
+            int ModuleId,
+            CancellationToken cancellationToken = default)
+        {
+            return await PostJsonAsync<object, Models.WebhookEndpointTestResult>(
+                CreateAuthorizationPolicyUrl($"{Apiurl}/{WebhookEndpointId}/test/{ModuleId}", EntityNames.Module, ModuleId),
+                new object());
+        }
     }
 }

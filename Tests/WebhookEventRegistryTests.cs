@@ -162,4 +162,49 @@ public class WebhookEventRegistryTests
         Assert.Single(snapshot);
         Assert.Equal(2, registry.GetRegisteredEvents().Count());
     }
+
+    [Fact]
+    public void GetRegistrations_ReturnsDescriptorsWithOptionalMetadata()
+    {
+        var registry = new WebhookEventRegistry(new[]
+        {
+            new WebhookEventRegistration(
+                typeof(FirstEvent),
+                "first.event",
+                3,
+                " First event ",
+                "First event description",
+                "Test.Publisher"),
+            new WebhookEventRegistration(typeof(SecondEvent), "second.event")
+        });
+
+        var registrations = registry.GetRegistrations();
+
+        Assert.Equal(2, registrations.Count);
+        var first = registrations.Single(item => item.EventType == "first.event");
+        Assert.Equal(3, first.SchemaVersion);
+        Assert.Equal("First event", first.DisplayName);
+        Assert.Equal("First event description", first.Description);
+        Assert.Equal("Test.Publisher", first.Publisher);
+
+        var second = registrations.Single(item => item.EventType == "second.event");
+        Assert.Null(second.DisplayName);
+        Assert.Null(second.Description);
+        Assert.Null(second.Publisher);
+    }
+
+    [Fact]
+    public void Registration_BlankOptionalMetadataBecomesNull()
+    {
+        var registration = new WebhookEventRegistration(
+            typeof(FirstEvent),
+            "first.event",
+            displayName: "   ",
+            description: "",
+            publisher: "  ");
+
+        Assert.Null(registration.DisplayName);
+        Assert.Null(registration.Description);
+        Assert.Null(registration.Publisher);
+    }
 }

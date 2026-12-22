@@ -41,5 +41,10 @@ namespace StudioElf.Module.WebhookHub.Events
         /// Gets the registered event type names.
         /// </summary>
         IReadOnlyCollection<string> GetRegisteredEvents();
+
+        /// <summary>
+        /// Gets a snapshot of all event registration descriptors, including optional metadata.
+        /// </summary>
+        IReadOnlyCollection<WebhookEventRegistration> GetRegistrations();
     }
 }

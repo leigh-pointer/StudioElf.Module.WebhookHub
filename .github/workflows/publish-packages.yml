@@ -1,0 +1,47 @@
+name: publish-packages
+
+on:
+  push:
+    tags:
+      - 'phase-*'
+  release:
+    types:
+      - published
+  workflow_dispatch:
+
+jobs:
+  packages:
+    runs-on: windows-latest
+    env:
+      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Verify packages and local consumption
+        shell: pwsh
+        run: pwsh -NoProfile -File ./scripts/verify-packages.ps1
+
+      - name: Pack release packages
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path artifacts | Out-Null
+          dotnet pack ./Abstractions/StudioElf.WebhookHub.Abstractions.csproj -c Release -o artifacts --nologo
+          dotnet pack ./Testing/StudioElf.WebhookHub.Testing.csproj -c Release -o artifacts --nologo
+
+      - name: Upload package artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: studioelf-webhookhub-packages
+          path: artifacts/*.nupkg
+
+      - name: Publish to NuGet.org
+        if: env.NUGET_API_KEY != ''
+        shell: pwsh
+        run: dotnet nuget push artifacts/*.nupkg --api-key $env:NUGET_API_KEY --source https://api.nuget.org/v3/index.json --skip-duplicate

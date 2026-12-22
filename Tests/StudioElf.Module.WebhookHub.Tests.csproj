@@ -23,7 +23,10 @@
   <ItemGroup>
     <ProjectReference Include="..\Abstractions\StudioElf.WebhookHub.Abstractions.csproj" />
     <ProjectReference Include="..\Example\StudioElf.Module.WebhookHubExample.csproj" />
+    <ProjectReference Include="..\Examples\Business\StudioElf.Module.WebhookHubExamples.Business.csproj" />
+    <ProjectReference Include="..\Examples\Receiver\StudioElf.Module.WebhookHubExamples.Receiver.csproj" />
     <ProjectReference Include="..\Server\StudioElf.Module.WebhookHub.Server.csproj" />
+    <ProjectReference Include="..\Testing\StudioElf.WebhookHub.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>

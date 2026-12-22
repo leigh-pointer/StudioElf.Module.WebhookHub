@@ -1,4 +1,7 @@
 using System;
+using System.Net;
+using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Oqtane.Models;
 using StudioElf.Module.WebhookHub.Delivery;
@@ -227,23 +230,174 @@ public class WebhookEndpointServiceTests
         Assert.Empty(endpoints.Endpoints);
     }
 
+    [Fact]
+    public async Task TestEndpointAsync_SendsSignedDiagnosticRequest()
+    {
+        var handler = RecordingHttpMessageHandler.Respond(HttpStatusCode.OK);
+        var (service, endpoints, log) = CreateService(handler: handler);
+        var existing = await endpoints.AddEndpointAsync(CreateEndpoint());
+        existing.ProtectedSecret = TestSigningSecret.Protected;
+
+        var result = await service.TestEndpointAsync(existing.WebhookEndpointId, _moduleId);
+
+        Assert.NotNull(result);
+        Assert.True(result.Succeeded);
+        Assert.Equal(200, result!.StatusCode);
+        Assert.Equal("Endpoint test request succeeded.", result.Message);
+
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal(new Uri(existing.Url), request.RequestUri);
+        Assert.Equal("application/json", request.ContentType);
+
+        using var document = JsonDocument.Parse(request.Body);
+        Assert.Equal(WebhookDiagnosticTest.EventType, document.RootElement.GetProperty("eventType").GetString());
+        Assert.True(document.RootElement.GetProperty("payload").GetProperty("test").GetBoolean());
+
+        var eventId = document.RootElement.GetProperty("eventId").GetGuid();
+        Assert.Equal(eventId.ToString(), request.Headers[WebhookSignature.EventIdHeader]);
+
+        var timestamp = long.Parse(request.Headers[WebhookSignature.TimestampHeader]);
+        Assert.Equal(
+            WebhookSignature.CreateSignatureHeader(Encoding.UTF8.GetBytes(request.Body), TestSigningSecret.Secret, timestamp),
+            request.Headers[WebhookSignature.SignatureHeader]);
+
+        Assert.Contains(log.Entries, entry => entry.Message.Contains("Webhook Endpoint Test Succeeded"));
+    }
+
+    [Fact]
+    public async Task TestEndpointAsync_HttpFailureReturnsSanitisedFailure()
+    {
+        var handler = RecordingHttpMessageHandler.Respond(HttpStatusCode.InternalServerError);
+        var (service, endpoints, log) = CreateService(handler: handler);
+        var existing = await endpoints.AddEndpointAsync(CreateEndpoint());
+        existing.ProtectedSecret = TestSigningSecret.Protected;
+
+        var result = await service.TestEndpointAsync(existing.WebhookEndpointId, _moduleId);
+
+        Assert.NotNull(result);
+        Assert.False(result!.Succeeded);
+        Assert.Equal(500, result.StatusCode);
+        Assert.Equal(WebhookFailureCategories.HttpStatus, result.FailureCategory);
+        Assert.Equal("HTTP status 500.", result.Message);
+        Assert.Contains(log.Entries, entry => entry.Message.Contains("Webhook Endpoint Test Failed"));
+    }
+
+    [Fact]
+    public async Task TestEndpointAsync_DestinationPolicyFailureDoesNotSendRequest()
+    {
+        var handler = RecordingHttpMessageHandler.Respond(HttpStatusCode.OK);
+        var (service, endpoints, _) = CreateService(
+            handler: handler,
+            destinationValidator: new FakeDestinationValidator { Allow = false });
+        var existing = await endpoints.AddEndpointAsync(CreateEndpoint());
+        existing.ProtectedSecret = TestSigningSecret.Protected;
+
+        var result = await service.TestEndpointAsync(existing.WebhookEndpointId, _moduleId);
+
+        Assert.NotNull(result);
+        Assert.False(result!.Succeeded);
+        Assert.Equal(WebhookFailureCategories.Security, result.FailureCategory);
+        Assert.StartsWith("Destination rejected", result.Message, StringComparison.Ordinal);
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
+    public async Task TestEndpointAsync_MissingOrCorruptSecretDoesNotSendRequest()
+    {
+        var handler = RecordingHttpMessageHandler.Respond(HttpStatusCode.OK);
+        var (service, endpoints, log) = CreateService(handler: handler);
+        var existing = await endpoints.AddEndpointAsync(CreateEndpoint());
+
+        existing.ProtectedSecret = null;
+        var missing = await service.TestEndpointAsync(existing.WebhookEndpointId, _moduleId);
+        Assert.False(missing!.Succeeded);
+        Assert.Equal(WebhookFailureCategories.Configuration, missing.FailureCategory);
+        Assert.Equal("Endpoint secret is not configured.", missing.Message);
+
+        existing.ProtectedSecret = "corrupt-protected-value";
+        var corrupt = await service.TestEndpointAsync(existing.WebhookEndpointId, _moduleId);
+        Assert.False(corrupt!.Succeeded);
+        Assert.Equal(WebhookFailureCategories.Security, corrupt.FailureCategory);
+        Assert.Equal("Endpoint secret could not be decrypted.", corrupt.Message);
+        Assert.DoesNotContain("corrupt-protected-value", corrupt.Message);
+        Assert.Empty(handler.Requests);
+        Assert.DoesNotContain(log.Entries, entry => entry.Message.Contains("corrupt-protected-value"));
+    }
+
+    [Fact]
+    public async Task TestEndpointAsync_TimeoutReturnsTimeoutCategory()
+    {
+        var handler = new RecordingHttpMessageHandler(async (request, cancellationToken) =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5), cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        });
+
+        var (service, endpoints, _) = CreateService(handler: handler);
+        var existing = await endpoints.AddEndpointAsync(CreateEndpoint());
+        existing.ProtectedSecret = TestSigningSecret.Protected;
+        existing.TimeoutSeconds = 1;
+
+        var result = await service.TestEndpointAsync(existing.WebhookEndpointId, _moduleId);
+
+        Assert.NotNull(result);
+        Assert.False(result!.Succeeded);
+        Assert.Equal(WebhookFailureCategories.Timeout, result.FailureCategory);
+        Assert.Equal("Request timed out.", result.Message);
+    }
+
+    [Fact]
+    public async Task TestEndpointAsync_RequiresManageEndpointsAndSiteOwnership()
+    {
+        var handler = RecordingHttpMessageHandler.Respond(HttpStatusCode.OK);
+        var (service, endpoints, _) = CreateService(authorized: false, configurePermissions: permissions =>
+        {
+            permissions.Permissions["View"] = true;
+            permissions.Permissions["Edit"] = false;
+            permissions.Permissions["ManageEndpoints"] = false;
+        }, handler: handler);
+        var existing = await endpoints.AddEndpointAsync(CreateEndpoint());
+        existing.ProtectedSecret = TestSigningSecret.Protected;
+
+        Assert.Null(await service.TestEndpointAsync(existing.WebhookEndpointId, _moduleId));
+
+        var (authorizedService, authorizedEndpoints, _) = CreateService(handler: handler);
+        var otherSite = CreateEndpoint();
+        otherSite.SiteId = _siteId + 1;
+        otherSite.ProtectedSecret = TestSigningSecret.Protected;
+        await authorizedEndpoints.AddEndpointAsync(otherSite);
+        Assert.Null(await authorizedService.TestEndpointAsync(otherSite.WebhookEndpointId, _moduleId));
+        Assert.Empty(handler.Requests);
+    }
+
+    private static readonly DateTimeOffset _now = new(2026, 12, 22, 12, 0, 0, TimeSpan.Zero);
+
     private static (WebhookEndpointService Service, FakeWebhookEndpointRepository Endpoints, RecordingLogManager Log) CreateService(
         bool authorized = true,
-        Action<FakeUserPermissions>? configurePermissions = null)
+        Action<FakeUserPermissions>? configurePermissions = null,
+        RecordingHttpMessageHandler? handler = null,
+        IWebhookDestinationValidator? destinationValidator = null)
     {
         var endpoints = new FakeWebhookEndpointRepository();
         var log = new RecordingLogManager();
         var permissions = new FakeUserPermissions { Authorized = authorized };
         configurePermissions?.Invoke(permissions);
 
+        var transport = new WebhookHttpTransport(
+            new FakeHttpClientFactory { Handler = handler ?? RecordingHttpMessageHandler.Respond(HttpStatusCode.OK) },
+            new FakeDestinationValidator(),
+            new FixedTimeProvider(_now));
+
         var service = new WebhookEndpointService(
             endpoints,
-            new WebhookDestinationValidator(),
+            destinationValidator ?? new WebhookDestinationValidator(),
             new FakeSecretProtector(),
+            transport,
             permissions,
             new FakeTenantManager { Alias = new Alias { AliasId = 1, TenantId = 1, SiteId = _siteId } },
             log,
-            TestHttpContext.CreateAccessor());
+            TestHttpContext.CreateAccessor(),
+            new FixedTimeProvider(_now));
 
         return (service, endpoints, log);
     }

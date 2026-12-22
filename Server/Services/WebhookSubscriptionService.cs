@@ -91,6 +91,31 @@ namespace StudioElf.Module.WebhookHub.Services
             return Task.FromResult(eventTypes);
         }
 
+        public Task<List<Models.WebhookEventTypeInfo>> GetEventTypesAsync(
+            int moduleId,
+            CancellationToken cancellationToken = default)
+        {
+            if (!IsAuthorized(moduleId, PermissionNames.View))
+            {
+                _logger.Log(_alias.SiteId, LogLevel.Error, this, LogFunction.Security, "Unauthorized Webhook Event Types Get Attempt {ModuleId}", moduleId);
+                return Task.FromResult(new List<Models.WebhookEventTypeInfo>());
+            }
+
+            var eventTypes = _registry.GetRegistrations()
+                .OrderBy(item => item.EventType, StringComparer.OrdinalIgnoreCase)
+                .Select(item => new Models.WebhookEventTypeInfo
+                {
+                    EventType = item.EventType,
+                    SchemaVersion = item.SchemaVersion,
+                    DisplayName = item.DisplayName,
+                    Description = item.Description,
+                    Publisher = item.Publisher
+                })
+                .ToList();
+
+            return Task.FromResult(eventTypes);
+        }
+
         public async Task<Models.WebhookSubscription> AddSubscriptionAsync(
             Models.WebhookSubscription subscription,
             int moduleId,

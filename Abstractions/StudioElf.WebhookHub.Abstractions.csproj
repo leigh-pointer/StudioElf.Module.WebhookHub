@@ -6,12 +6,27 @@
     <Product>StudioElf.WebhookHub.Abstractions</Product>
     <Authors>StudioElf</Authors>
     <Company>StudioElf</Company>
-    <Description>Independent event publishing abstractions for StudioElf Webhook Hub. Intended to be referenced by Oqtane modules without any dependency on the Hub implementation.</Description>
+    <Description>Independent event publishing abstractions for StudioElf Webhook Hub. Reference this package from an Oqtane module to publish business events without referencing the Hub implementation. An installed Webhook Hub module is required to provide the runtime IWebhookEventPublisher implementation.</Description>
     <Copyright>StudioElf</Copyright>
     <AssemblyName>StudioElf.WebhookHub.Abstractions</AssemblyName>
     <RootNamespace>StudioElf.WebhookHub.Abstractions</RootNamespace>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
+
+    <PackageId>StudioElf.WebhookHub.Abstractions</PackageId>
+    <IsPackable>true</IsPackable>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/leigh-pointer/StudioElf.Module.WebhookHub</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/leigh-pointer/StudioElf.Module.WebhookHub</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>oqtane;dotnet;webhook;webhooks;events;event-publishing</PackageTags>
+    <PackageReleaseNotes>Initial public publishing abstractions package. Contains IWebhookEventPublisher, WebhookEventPublishContext and WebhookEventRegistration.</PackageReleaseNotes>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
 </Project>

@@ -145,5 +145,26 @@ namespace StudioElf.Module.WebhookHub.Controllers
             HttpContext.Response.StatusCode = (int)HttpStatusCode.Forbidden;
             return null;
         }
+
+        // POST api/<controller>/5/test/6
+        [HttpPost("{id}/test/{moduleid}")]
+        [Authorize]
+        public async Task<Models.WebhookEndpointTestResult> TestEndpoint(int id, int moduleid)
+        {
+            if (IsAuthorizedEntityId(EntityNames.Module, moduleid))
+            {
+                var result = await _endpointService.TestEndpointAsync(id, moduleid);
+                if (result == null)
+                {
+                    HttpContext.Response.StatusCode = (int)HttpStatusCode.BadRequest;
+                }
+
+                return result;
+            }
+
+            _logger.Log(LogLevel.Error, this, LogFunction.Security, "Unauthorized Webhook Endpoint Test Attempt {WebhookEndpointId} {ModuleId}", id, moduleid);
+            HttpContext.Response.StatusCode = (int)HttpStatusCode.Forbidden;
+            return null;
+        }
     }
 }

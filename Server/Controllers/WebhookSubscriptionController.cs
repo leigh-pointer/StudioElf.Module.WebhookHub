@@ -55,6 +55,21 @@ namespace StudioElf.Module.WebhookHub.Controllers
             return null;
         }
 
+        // GET: api/<controller>/types?moduleid=x
+        [HttpGet("types")]
+        [Authorize]
+        public async Task<IEnumerable<Models.WebhookEventTypeInfo>> GetEventTypes(string moduleid)
+        {
+            if (int.TryParse(moduleid, out var moduleId) && IsAuthorizedEntityId(EntityNames.Module, moduleId))
+            {
+                return await _subscriptionService.GetEventTypesAsync(moduleId);
+            }
+
+            _logger.Log(LogLevel.Error, this, LogFunction.Security, "Unauthorized Webhook Event Types Get Attempt {ModuleId}", moduleid);
+            HttpContext.Response.StatusCode = (int)HttpStatusCode.Forbidden;
+            return null;
+        }
+
         // GET api/<controller>/5/6
         [HttpGet("{id}/{moduleid}")]
         [Authorize]

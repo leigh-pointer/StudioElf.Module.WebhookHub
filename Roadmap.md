@@ -7,14 +7,14 @@ This roadmap describes the development of StudioElf Webhook Hub.
 The project is developed incrementally, establishing a reusable event publishing foundation
 before durable delivery, security and advanced integration capabilities.
 
-Phases 1 to 3 are implemented. Phases 4 and 5 and the native Oqtane event integration
+Phases 1 to 4 are implemented. Phase 5 and the native Oqtane event integration
 workstream remain planned.
 
-**Current project status:** Phase 3 complete (2026-12-22). Reliable delivery,
-HMAC-SHA256 signing, protected secrets and rotation, SSRF hardening, capability
-permissions, diagnostics and manual retry are implemented. Local build and 258 automated
-tests pass; GitHub Actions run verification remains pending resolution of the GitHub
-account billing lock. Next: native Oqtane event integration.
+**Current project status:** Phase 4 complete (2026-12-22). Publishing, reliable delivery,
+security, administration and developer experience are implemented. Local build, 283
+automated tests and local package-feed verification pass; NuGet publication and GitHub
+Actions runs remain pending external credentials and resolution of the GitHub account
+billing lock. Next: native Oqtane event integration.
 
 ## Phase 1: Foundation - complete
 
@@ -156,28 +156,39 @@ validation. It is not a prerequisite for Phase 4.
 **Outcome:** Webhook Hub is useful immediately after installation, while retaining the
 module publishing contract for custom business events.
 
-## Phase 4: Developer experience - planned
+## Phase 4: Developer experience - complete
 
 **Objective:** Make event publishing accessible to third-party Oqtane module developers.
 
-The publishing contract, example publisher library and event publishing documentation
-from Phase 1 provide a foundation for this phase.
+### Delivered
 
-### Planned deliverables
-
-- Package the reusable publishing abstractions for distribution.
-- Provide additional module publishing examples.
-- Establish formal event naming conventions and payload versioning guidance.
-- Provide event discovery capabilities.
-- Introduce testing utilities for publishers.
-- Provide endpoint testing and diagnostics tooling.
+- NuGet-ready `StudioElf.WebhookHub.Abstractions` package (MIT, semantic versioning,
+  metadata, package README, no Hub/Oqtane/EF dependencies).
+- Optional `StudioElf.WebhookHub.Testing` package with `RecordingWebhookEventPublisher`.
+- Package verification script (`scripts/verify-packages.ps1`): packs both packages,
+  validates metadata/contents/dependencies and compiles examples against a local feed.
+- Release packaging workflow (`publish-packages.yml`) with optional NuGet publication
+  when `NUGET_API_KEY` is configured.
+- Event naming and schema versioning conventions (`docs/event-naming.md`) and payload
+  design guidance (`docs/payload-design.md`).
+- Optional descriptive registration metadata (display name, description, publisher),
+  schema versions and metadata exposed in subscription administration through `types` API.
+- Examples: minimal publisher, business module integration with multiple event types,
+  receiver verification and idempotency helper; reusable integration template.
+- Developer documentation: getting started, testing, integration examples, package
+  reference and integration template; `CONTRIBUTING.md`.
+- Administrative endpoint test action using existing transport, HMAC signing and
+  destination validation, with sanitised diagnostics, audit and no delivery history
+  mutation.
 
 ### Acceptance criteria
 
 - Developers can integrate event publishing without referencing Hub internals.
-- Documentation explains the publishing contract and payload structure.
-- Examples demonstrate the intended integration approach.
+- Documentation explains the publishing contract, payload structure, naming and versioning.
+- Examples compile against the locally packed abstractions package.
 - Compatibility and versioning expectations are documented.
+- Developers can test publishers without installing Webhook Hub.
+- Administrators can send a signed endpoint test request and inspect sanitised results.
 
 **Outcome:** A reusable developer-facing event publishing capability for the Oqtane
 ecosystem.
@@ -239,12 +250,11 @@ community feedback provide better insight into actual requirements.
 
 ## Current milestone
 
-**Phase 3: Security and administration - complete**
+**Phase 4: Developer experience - complete**
 
-HMAC-SHA256 request signing, protected endpoint secrets and rotation, outbound destination
-security, capability permissions, delivery diagnostics and manual retry are implemented
-and verified locally. The next workstream is native Oqtane event integration, followed by
-Phase 4 developer experience.
+Developer packages, conventions, examples, testing utilities and endpoint diagnostics are
+implemented and verified locally, including local package-feed consumption. The next
+workstream is native Oqtane event integration, followed by Phase 5 advanced capabilities.
 
 ---
 

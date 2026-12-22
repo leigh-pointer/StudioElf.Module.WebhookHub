@@ -38,3 +38,7 @@ jobs:
 
       - name: Run tests
         run: dotnet test StudioElf.Module.WebhookHub/Tests/StudioElf.Module.WebhookHub.Tests.csproj -c Debug --no-build
+
+      - name: Verify developer packages
+        shell: pwsh
+        run: pwsh -NoProfile -File ./StudioElf.Module.WebhookHub/scripts/verify-packages.ps1

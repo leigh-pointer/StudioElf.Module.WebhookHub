@@ -22,6 +22,25 @@
     </div>
 }
 
+@if (_endpointTestResult != null)
+{
+    <div class="alert @(_endpointTestResult.Succeeded ? "alert-success" : "alert-danger")" role="alert">
+        <h6 class="alert-heading">@(_endpointTestResult.Succeeded ? Localizer["EndpointTestSucceeded"] : Localizer["EndpointTestFailed"]) @_endpointTestName</h6>
+        <div class="small">
+            @if (_endpointTestResult.StatusCode.HasValue)
+            {
+                <span>@Localizer["HttpStatus"]: @_endpointTestResult.StatusCode</span>
+            }
+            @if (!string.IsNullOrEmpty(_endpointTestResult.FailureCategory))
+            {
+                <span class="ms-2">@Localizer["FailureCategory"]: @_endpointTestResult.FailureCategory</span>
+            }
+            <div>@_endpointTestResult.Message</div>
+        </div>
+        <button type="button" class="btn btn-outline-secondary btn-sm mt-2" @onclick="CloseEndpointTest">@Localizer["Close"]</button>
+    </div>
+}
+
 @if (_loading)
 {
     <p><em>@Localizer["Loading"]</em></p>
@@ -113,6 +132,7 @@ else
                                                 @if (_canManageEndpoints)
                                                 {
                                                     <button type="button" class="btn btn-secondary btn-sm" @onclick="() => ShowEditEndpoint(endpoint)">@Localizer["Edit"]</button>
+                                                    <button type="button" class="btn btn-outline-success btn-sm ms-1" @onclick="() => TestEndpointAsync(endpoint)">@Localizer["Test"]</button>
                                                 }
                                                 @if (_canManageSecurity)
                                                 {
@@ -185,6 +205,24 @@ else
                                 </div>
                             </div>
                         </div>
+                        @if (SelectedEventType != null)
+                        {
+                            <div class="small text-muted mt-2">
+                                @if (!string.IsNullOrEmpty(SelectedEventType.DisplayName))
+                                {
+                                    <strong class="me-2">@SelectedEventType.DisplayName</strong>
+                                }
+                                <span class="me-2">@Localizer["SchemaVersion"]: @SelectedEventType.SchemaVersion</span>
+                                @if (!string.IsNullOrEmpty(SelectedEventType.Publisher))
+                                {
+                                    <span class="me-2">@Localizer["Publisher"]: @SelectedEventType.Publisher</span>
+                                }
+                                @if (!string.IsNullOrEmpty(SelectedEventType.Description))
+                                {
+                                    <div>@SelectedEventType.Description</div>
+                                }
+                            </div>
+                        }
                         @if (!string.IsNullOrEmpty(_subscriptionError))
                         {
                             <div class="text-danger small mt-2">@_subscriptionError</div>
@@ -219,7 +257,7 @@ else
                                 @foreach (var subscription in _subscriptions)
                                 {
                                     <tr>
-                                        <td>@subscription.EventType</td>
+                                        <td>@EventTypeDisplay(subscription.EventType)</td>
                                         <td>@EndpointName(subscription.WebhookEndpointId)</td>
                                         <td>
                                             <span class="badge @(subscription.IsEnabled ? "bg-success" : "bg-secondary")">@EnabledText(subscription.IsEnabled)</span>
@@ -426,7 +464,11 @@ else
     private List<WebhookEndpoint> _endpoints = new();
     private List<WebhookSubscription> _subscriptions = new();
     private List<string> _eventTypes = new();
+    private List<WebhookEventTypeInfo> _eventTypeCatalog = new();
     private List<WebhookDelivery> _deliveries = new();
+
+    private WebhookEndpointTestResult _endpointTestResult;
+    private string _endpointTestName;
 
     private bool _showEndpointForm;
     private int _editingEndpointId;
@@ -473,7 +515,8 @@ else
         {
             _endpoints = await ClientEndpointService.GetEndpointsAsync(ModuleState.ModuleId);
             _subscriptions = await ClientSubscriptionService.GetSubscriptionsAsync(ModuleState.ModuleId);
-            _eventTypes = await ClientSubscriptionService.GetRegisteredEventTypesAsync(ModuleState.ModuleId);
+            _eventTypeCatalog = await ClientSubscriptionService.GetEventTypesAsync(ModuleState.ModuleId);
+            _eventTypes = _eventTypeCatalog.Select(item => item.EventType).ToList();
             _deliveries = await ClientDeliveryService.GetDeliveriesAsync(ModuleState.ModuleId);
         }
         catch (Exception ex)
@@ -616,6 +659,38 @@ else
     {
         _newSecret = null;
         _newSecretEndpointName = null;
+    }
+
+    private async Task TestEndpointAsync(WebhookEndpoint endpoint)
+    {
+        _endpointTestName = endpoint.Name;
+
+        try
+        {
+            var result = await ClientEndpointService.TestEndpointAsync(endpoint.WebhookEndpointId, ModuleState.ModuleId);
+            _endpointTestResult = result ?? new WebhookEndpointTestResult
+            {
+                Succeeded = false,
+                Message = Localizer["Message.EndpointTestError"]
+            };
+
+            await logger.LogInformation("Webhook Endpoint Test Requested {WebhookEndpointId} {Succeeded}", endpoint.WebhookEndpointId, _endpointTestResult.Succeeded);
+        }
+        catch (Exception ex)
+        {
+            await logger.LogError(ex, "Error Testing Webhook Endpoint {WebhookEndpointId} {Error}", endpoint.WebhookEndpointId, ex.Message);
+            _endpointTestResult = new WebhookEndpointTestResult
+            {
+                Succeeded = false,
+                Message = Localizer["Message.EndpointTestError"]
+            };
+        }
+    }
+
+    private void CloseEndpointTest()
+    {
+        _endpointTestResult = null;
+        _endpointTestName = null;
     }
 
     private void ShowAddSubscription()
@@ -808,6 +883,15 @@ else
 
             return options;
         }
+    }
+
+    private WebhookEventTypeInfo SelectedEventType =>
+        _eventTypeCatalog.FirstOrDefault(item => string.Equals(item.EventType, _subscriptionEventType, StringComparison.OrdinalIgnoreCase));
+
+    private string EventTypeDisplay(string eventType)
+    {
+        var info = _eventTypeCatalog.FirstOrDefault(item => string.Equals(item.EventType, eventType, StringComparison.OrdinalIgnoreCase));
+        return info == null ? eventType : $"{eventType} (v{info.SchemaVersion})";
     }
 
     private string EndpointName(int webhookEndpointId)

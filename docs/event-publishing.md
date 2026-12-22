@@ -1,8 +1,13 @@
 # Event Publishing and Capture
 
-This document describes the Phase 1 implementation of StudioElf Webhook Hub: how an
-Oqtane module publishes a business event, how the event is validated and persisted, and
-what is intentionally not yet implemented.
+This document describes the event publishing and capture implementation of StudioElf
+Webhook Hub: how an Oqtane module publishes a business event, how the event is validated
+and persisted, and what is intentionally not implemented.
+
+For developer onboarding see [developer-getting-started.md](developer-getting-started.md).
+For naming and versioning see [event-naming.md](event-naming.md) and
+[payload-design.md](payload-design.md). For testing see
+[developer-testing.md](developer-testing.md) and [integration-examples.md](integration-examples.md).
 
 ## 1. Scope
 

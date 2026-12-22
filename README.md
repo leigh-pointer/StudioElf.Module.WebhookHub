@@ -7,7 +7,7 @@ StudioElf Webhook Hub is an open-source integration infrastructure project desig
 
 It aims to make it straightforward for Oqtane framework components and independently developed modules to publish business events to external systems without each module having to implement its own webhook infrastructure.
 
-**Project status:** Phase 3 complete - HMAC-SHA256 signing, protected endpoint secrets and rotation, SSRF hardening, capability permissions, delivery diagnostics and manual retry implemented. Native Oqtane event integration remains planned; see [docs/security.md](docs/security.md) and [docs/hmac-verification.md](docs/hmac-verification.md).
+**Project status:** Phase 4 complete - developer package distribution, event conventions, examples, publisher testing utilities and endpoint testing implemented alongside Phases 1-3. Native Oqtane event integration and Phase 5 capabilities remain planned. Start with [docs/developer-getting-started.md](docs/developer-getting-started.md).
 
 ---
 
@@ -128,23 +128,28 @@ The intended solution separates the reusable abstractions from the Oqtane module
 
 | Project                              | Responsibility                                     | Status  |
 | ------------------------------------ | -------------------------------------------------- | ------- |
-| `StudioElf.WebhookHub.Abstractions`  | Event contracts and publishing abstractions        | Implemented (Phase 1) |
-| `StudioElf.Module.WebhookHub`        | Oqtane module and Hub implementation               | Phases 1-3 implemented |
-| `StudioElf.Module.WebhookHubExample` | Example demonstrating independent event publishing | Implemented (Phase 1) |
-| `StudioElf.Module.WebhookHub.Tests`  | Automated tests                                    | Phases 1-3 implemented |
+| `StudioElf.WebhookHub.Abstractions`  | Publishable event contracts and abstractions       | Phases 1 and 4 complete |
+| `StudioElf.WebhookHub.Testing`       | Optional recording publisher for publisher tests   | Phase 4 complete |
+| `StudioElf.Module.WebhookHub`        | Oqtane module and Hub implementation               | Phases 1-4 complete |
+| `StudioElf.Module.WebhookHubExample` | Minimal example publisher                          | Phase 4 complete |
+| `Examples/Business`                  | Business module integration with multiple events   | Phase 4 complete |
+| `Examples/Receiver`                  | Receiver verification and idempotency example      | Phase 4 complete |
+| `StudioElf.Module.WebhookHub.Tests`  | Automated tests                                    | Phases 1-4 complete |
 
 The solution follows the conventions of the Oqtane external module template.
 
 ### **Current implementation status**
 
-Phases 1 to 3 are complete. See [docs/event-publishing.md](docs/event-publishing.md),
+Phases 1 to 4 are complete. Start with
+[docs/developer-getting-started.md](docs/developer-getting-started.md). See also
+[docs/event-publishing.md](docs/event-publishing.md),
 [docs/security.md](docs/security.md) and
-[docs/hmac-verification.md](docs/hmac-verification.md) for documentation.
+[docs/hmac-verification.md](docs/hmac-verification.md).
 
 **Implemented**
 
-- Independent event publishing contract, explicit event registration and standard event
-  envelope.
+- Independent event publishing contract, explicit event registration with optional
+  descriptive metadata, and standard event envelope.
 - Durable event capture and persistence with site-scoped reads.
 - Endpoint and subscription management, subscription matching and atomic delivery
   record creation.
@@ -161,12 +166,15 @@ Phases 1 to 3 are complete. See [docs/event-publishing.md](docs/event-publishing
 - Administration UI for endpoints, subscriptions, secrets, delivery history and attempt
   diagnostics, with filtering and pagination.
 - Manual retry of eligible failed deliveries.
-- Automated unit, persistence and integration tests (258 passing locally).
+- Distributable `StudioElf.WebhookHub.Abstractions` package, optional
+  `StudioElf.WebhookHub.Testing` package, event naming and payload design conventions,
+  practical examples, integration template and endpoint test diagnostics.
+- Automated unit, persistence and integration tests (283 passing locally) and local
+  package-feed verification.
 
 **Planned**
 
 - Native Oqtane event integration (next workstream).
-- Reusable packaged developer SDK and additional integration examples.
 - Inbound webhooks and advanced event filtering.
 - Rate limiting, advanced dead-letter management and historical event replay.
 - Operational health endpoints and advanced monitoring.
@@ -190,14 +198,18 @@ Phases 1 to 3 are complete. See [docs/event-publishing.md](docs/event-publishing
 - Destination validation, SSRF and DNS rebinding protection.
 - Capability permissions, site isolation, delivery diagnostics and manual retry.
 
+### Phase 4: Developer experience - complete
+
+- NuGet-ready Abstractions package and optional Testing package with local-feed validation.
+- Event naming, payload versioning and payload design conventions.
+- Registration metadata and discovery in subscription administration.
+- Minimal, business module, multiple event type and receiver examples; integration template.
+- Endpoint test requests using existing transport, signing and destination validation.
+
 ### Native Oqtane event integration - next
 
 - `IEventSubscriber` bridge capturing selected Oqtane `SyncEvent` actions.
 - Reuse of the existing delivery pipeline and Phase 3 security controls.
-
-### Phase 4: Developer experience - planned
-
-- Packaged developer SDK, additional examples, event discovery and testing utilities.
 
 ### Phase 5: Advanced capabilities - planned
 

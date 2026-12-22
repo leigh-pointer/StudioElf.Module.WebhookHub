@@ -17,16 +17,21 @@ An Oqtane module can publish an event without needing to know which external sys
 consume it, how endpoints are configured or how delivery is managed. Webhook Hub manages
 those responsibilities.
 
-**Document status:** As-built architecture for Phases 1 to 3
-**Implementation status:** Phases 1 to 3 complete (2026-12-22). Publishing, capture,
-durable delivery, retry and recovery, HMAC signing, protected secrets, destination
-security, capability permissions, diagnostics and manual retry are implemented. Native
-Oqtane event integration, Phase 4 developer experience and Phase 5 advanced capabilities
-remain planned.
+**Document status:** As-built architecture for Phases 1 to 4
+**Implementation status:** Phases 1 to 4 complete (2026-12-22). Publishing, capture,
+durable delivery, retry and recovery, security, administration and developer experience
+are implemented. Native Oqtane event integration and Phase 5 advanced capabilities remain
+planned.
 
 Related documentation:
 
+- [docs/developer-getting-started.md](docs/developer-getting-started.md)
 - [docs/event-publishing.md](docs/event-publishing.md)
+- [docs/event-naming.md](docs/event-naming.md)
+- [docs/payload-design.md](docs/payload-design.md)
+- [docs/developer-testing.md](docs/developer-testing.md)
+- [docs/integration-examples.md](docs/integration-examples.md)
+- [docs/package-reference.md](docs/package-reference.md)
 - [docs/security.md](docs/security.md)
 - [docs/hmac-verification.md](docs/hmac-verification.md)
 - [docs/oqtane-framework-events.md](docs/oqtane-framework-events.md)
@@ -187,6 +192,9 @@ The Hub maintains an event registry (`IWebhookEventRegistry`).
 
 - Modules register event types explicitly with `WebhookEventRegistration` descriptors
   added to the application service collection during module startup.
+- Descriptors optionally carry a display name, description and publisher identifier.
+  Metadata is informational only and is shown in subscription administration; it is not
+  used for authorization.
 - The Hub registry consumes descriptors at startup and provides lookup by payload CLR type
   and by event type name.
 - Duplicate payload types or duplicate event type names throw deterministically.
@@ -329,9 +337,12 @@ Implemented operational visibility includes:
   error.
 - Failure categories: Security, Configuration, Timeout, Network, HttpStatus, Unexpected.
 - Manual retry of eligible failed deliveries.
+- Administrative endpoint test requests that use the existing transport, HMAC signing and
+  destination validation, send a reserved `studioelf.webhook.test` diagnostic event,
+  return a sanitised result and do not create delivery records.
 - Administrative audit events through Oqtane `ILogManager` for endpoint changes,
-  subscription changes, secret generation/rotation, manual retry and security validation
-  failures.
+  subscription changes, secret generation/rotation, manual retry, endpoint tests and
+  security validation failures.
 
 Operational health endpoints and advanced monitoring remain planned. Sensitive
 information, including secrets and unnecessary payload data, is not exposed in logs.
@@ -414,6 +425,19 @@ security, extensibility or operational behaviour.
 | Audit | Oqtane `ILogManager` security log events |
 | Administration UI | `Client/Modules/StudioElf.Module.WebhookHub/Index.razor` |
 
+### Phase 4: Developer experience
+
+| Architecture concept | Implementation |
+|---|---|
+| Publishable abstractions | `StudioElf.WebhookHub.Abstractions` package with MIT metadata, package README and semantic versioning |
+| Testing utilities | `StudioElf.WebhookHub.Testing` package with `RecordingWebhookEventPublisher` |
+| Package verification | `scripts/verify-packages.ps1`, build workflow and `publish-packages.yml` |
+| Event naming and payload guidance | `docs/event-naming.md`, `docs/payload-design.md` |
+| Discovery metadata | Optional `WebhookEventRegistration` metadata, `IWebhookEventRegistry.GetRegistrations`, `types` API and subscription UI metadata display |
+| Examples | `Example/`, `Examples/Business/`, `Examples/Receiver/`, `docs/integration-template.md` |
+| Developer documentation | Getting started, testing, integration examples, package reference, HMAC verification and `CONTRIBUTING.md` |
+| Endpoint diagnostics | `WebhookEndpointService.TestEndpointAsync`, `WebhookEndpointTestResult`, `WebhookDiagnosticTest` |
+
 ## 19. Known gaps
 
 - Dual-secret overlap during secret rotation is not implemented. One active secret is used
@@ -423,6 +447,8 @@ security, extensibility or operational behaviour.
 - Delivery history retention and cleanup are not implemented.
 - Administration UI responsive layout compiles with Bootstrap 5.3 classes but has not been
   verified through an automated browser walkthrough.
+- NuGet.org publication of developer packages is not performed until a `NUGET_API_KEY`
+  credential is configured; local package-feed verification passes.
 - GitHub Actions run verification is pending resolution of the GitHub account billing lock.
 
 ---

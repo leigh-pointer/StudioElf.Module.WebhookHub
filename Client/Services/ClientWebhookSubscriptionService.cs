@@ -43,6 +43,15 @@ namespace StudioElf.Module.WebhookHub.Services
                 new List<string>());
         }
 
+        public async Task<List<Models.WebhookEventTypeInfo>> GetEventTypesAsync(
+            int ModuleId,
+            CancellationToken cancellationToken = default)
+        {
+            return await GetJsonAsync<List<Models.WebhookEventTypeInfo>>(
+                CreateAuthorizationPolicyUrl($"{Apiurl}/types?moduleid={ModuleId}", EntityNames.Module, ModuleId),
+                new List<Models.WebhookEventTypeInfo>());
+        }
+
         public async Task<Models.WebhookSubscription> AddSubscriptionAsync(
             Models.WebhookSubscription subscription,
             int ModuleId,

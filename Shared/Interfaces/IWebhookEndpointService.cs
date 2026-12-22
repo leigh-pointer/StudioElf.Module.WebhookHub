@@ -41,5 +41,14 @@ namespace StudioElf.Module.WebhookHub.Services
             int webhookEndpointId,
             int moduleId,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Sends a signed diagnostic test request to the configured endpoint without
+        /// creating delivery records. Returns a sanitised result.
+        /// </summary>
+        Task<Models.WebhookEndpointTestResult> TestEndpointAsync(
+            int webhookEndpointId,
+            int moduleId,
+            CancellationToken cancellationToken = default);
     }
 }

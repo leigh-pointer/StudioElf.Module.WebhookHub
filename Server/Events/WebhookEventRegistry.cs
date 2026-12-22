@@ -85,6 +85,15 @@ namespace StudioElf.Module.WebhookHub.Events
             }
         }
 
+        /// <inheritdoc />
+        public IReadOnlyCollection<WebhookEventRegistration> GetRegistrations()
+        {
+            lock (_sync)
+            {
+                return _registrationsByEventType.Values.ToList().AsReadOnly();
+            }
+        }
+
         private void Register(WebhookEventRegistration registration)
         {
             ArgumentNullException.ThrowIfNull(registration);

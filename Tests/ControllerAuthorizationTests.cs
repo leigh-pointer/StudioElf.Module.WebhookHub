@@ -208,6 +208,11 @@ public class ControllerAuthorizationTests
             RotateCalls++;
             return Task.FromResult(new WebhookEndpointSecretResultEntity { WebhookEndpointId = webhookEndpointId, Secret = "secret" });
         }
+
+        public Task<StudioElf.Module.WebhookHub.Models.WebhookEndpointTestResult> TestEndpointAsync(int webhookEndpointId, int moduleId, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(new StudioElf.Module.WebhookHub.Models.WebhookEndpointTestResult { Succeeded = true });
+        }
     }
 
     private sealed class StubSubscriptionService : IWebhookSubscriptionService
@@ -222,6 +227,9 @@ public class ControllerAuthorizationTests
 
         public Task<List<string>> GetRegisteredEventTypesAsync(int moduleId, CancellationToken cancellationToken = default) =>
             Task.FromResult(new List<string>());
+
+        public Task<List<StudioElf.Module.WebhookHub.Models.WebhookEventTypeInfo>> GetEventTypesAsync(int moduleId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new List<StudioElf.Module.WebhookHub.Models.WebhookEventTypeInfo>());
 
         public Task<WebhookSubscriptionEntity> AddSubscriptionAsync(WebhookSubscriptionEntity subscription, int moduleId, CancellationToken cancellationToken = default)
         {

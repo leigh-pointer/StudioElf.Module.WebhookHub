@@ -408,4 +408,22 @@
   <data name="Message.RetryError" xml:space="preserve">
     <value>The delivery could not be retried. It may no longer be eligible or its endpoint configuration may be invalid.</value>
   </data>
+  <data name="Test" xml:space="preserve">
+    <value>Test</value>
+  </data>
+  <data name="EndpointTestSucceeded" xml:space="preserve">
+    <value>Endpoint test succeeded:</value>
+  </data>
+  <data name="EndpointTestFailed" xml:space="preserve">
+    <value>Endpoint test failed:</value>
+  </data>
+  <data name="SchemaVersion" xml:space="preserve">
+    <value>Schema version</value>
+  </data>
+  <data name="Publisher" xml:space="preserve">
+    <value>Publisher</value>
+  </data>
+  <data name="Message.EndpointTestError" xml:space="preserve">
+    <value>The endpoint test could not be run. Check the endpoint configuration and try again.</value>
+  </data>
 </root>

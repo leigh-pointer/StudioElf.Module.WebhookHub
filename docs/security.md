@@ -153,7 +153,27 @@ Module permission names are registered in `ModuleDefinition.PermissionNames`:
   failures.
 - The administration UI does not display event payloads.
 
-## 8. Known limitations
+## 8. Administrative endpoint testing
+
+Authorised administrators can send a diagnostic test request to a configured endpoint.
+
+- Permission: `ManageEndpoints` (or `Edit`).
+- Uses the configured endpoint URL, timeout and HMAC signing secret.
+- Applies the same destination policy, DNS and connect-time validation, redirect and proxy
+  restrictions and HMAC-SHA256 signing as normal deliveries.
+- Sends a reserved test event, not a business event:
+  - Event type: `studioelf.webhook.test`
+  - Payload: `{"test":true,"message":"Diagnostic test request from StudioElf Webhook Hub."}`
+  - Standard signing headers apply (`X-Webhook-Id`, `X-Webhook-Timestamp`,
+    `X-Webhook-Signature`).
+- Does not create delivery records, alter existing deliveries or affect attempt history.
+- Returns a sanitised result with success or failure, HTTP status code, failure category
+  and sanitised message. Secrets, signatures, URLs and raw exceptions are never returned.
+- Records an audit event through `ILogManager`.
+- Accepts only the endpoint's current configuration and cannot bypass destination or
+  secret validation. Missing or undecryptable secrets fail before any request is sent.
+
+## 9. Known limitations
 
 - Dual-secret overlap during rotation is not implemented.
 - Endpoint URLs are visible to authorized administrators; signed query parameters are not

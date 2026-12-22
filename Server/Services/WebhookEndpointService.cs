@@ -26,26 +26,32 @@ namespace StudioElf.Module.WebhookHub.Services
         private readonly IWebhookEndpointRepository _repository;
         private readonly IWebhookDestinationValidator _destinationValidator;
         private readonly IWebhookSecretProtector _secretProtector;
+        private readonly IWebhookHttpTransport _transport;
         private readonly IUserPermissions _userPermissions;
         private readonly ILogManager _logger;
         private readonly IHttpContextAccessor _accessor;
+        private readonly TimeProvider _timeProvider;
         private readonly Alias _alias;
 
         public WebhookEndpointService(
             IWebhookEndpointRepository repository,
             IWebhookDestinationValidator destinationValidator,
             IWebhookSecretProtector secretProtector,
+            IWebhookHttpTransport transport,
             IUserPermissions userPermissions,
             ITenantManager tenantManager,
             ILogManager logger,
-            IHttpContextAccessor accessor)
+            IHttpContextAccessor accessor,
+            TimeProvider timeProvider)
         {
             _repository = repository;
             _destinationValidator = destinationValidator;
             _secretProtector = secretProtector;
+            _transport = transport;
             _userPermissions = userPermissions;
             _logger = logger;
             _accessor = accessor;
+            _timeProvider = timeProvider;
             _alias = tenantManager.GetAlias();
         }
 
@@ -199,6 +205,139 @@ namespace StudioElf.Module.WebhookHub.Services
             {
                 WebhookEndpointId = webhookEndpointId,
                 Secret = secret
+            };
+        }
+
+        public async Task<Models.WebhookEndpointTestResult> TestEndpointAsync(
+            int webhookEndpointId,
+            int moduleId,
+            CancellationToken cancellationToken = default)
+        {
+            if (!IsAuthorized(moduleId, WebhookHubPermissions.ManageEndpoints))
+            {
+                _logger.Log(_alias.SiteId, LogLevel.Error, this, LogFunction.Security, "Unauthorized Webhook Endpoint Test Attempt {WebhookEndpointId} {ModuleId}", webhookEndpointId, moduleId);
+                return null;
+            }
+
+            var endpoint = await _repository.GetEndpointAsync(webhookEndpointId, _alias.SiteId, cancellationToken);
+            if (endpoint == null)
+            {
+                _logger.Log(_alias.SiteId, LogLevel.Warning, this, LogFunction.Security, "Webhook Endpoint Test Attempt For Unknown Endpoint {WebhookEndpointId} {ModuleId}", webhookEndpointId, moduleId);
+                return null;
+            }
+
+            if (string.IsNullOrEmpty(endpoint.ProtectedSecret))
+            {
+                return BuildTestResult(false, null, WebhookFailureCategories.Configuration, "Endpoint secret is not configured.");
+            }
+
+            string signingSecret;
+            try
+            {
+                signingSecret = _secretProtector.Unprotect(endpoint.ProtectedSecret);
+            }
+            catch (Exception exception)
+            {
+                _logger.Log(
+                    _alias.SiteId,
+                    LogLevel.Error,
+                    this,
+                    LogFunction.Security,
+                    exception,
+                    "Webhook Endpoint Test Secret Could Not Be Decrypted {WebhookEndpointId}",
+                    webhookEndpointId);
+
+                return BuildTestResult(false, null, WebhookFailureCategories.Security, "Endpoint secret could not be decrypted.");
+            }
+
+            try
+            {
+                _destinationValidator.ValidatePolicy(endpoint.Url);
+            }
+            catch (WebhookDestinationException exception)
+            {
+                _logger.Log(_alias.SiteId, LogLevel.Warning, this, LogFunction.Security, "Webhook Endpoint Test Destination Rejected {WebhookEndpointId} {Category}", webhookEndpointId, WebhookFailureCategories.Security);
+                return BuildTestResult(false, null, WebhookFailureCategories.Security, $"Destination rejected: {exception.Message}");
+            }
+
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            var testEvent = new Models.WebhookEvent
+            {
+                EventId = Guid.NewGuid(),
+                EventType = WebhookDiagnosticTest.EventType,
+                OccurredUtc = now,
+                SiteId = _alias.SiteId,
+                ModuleId = null,
+                SchemaVersion = 1,
+                Payload = WebhookDiagnosticTest.PayloadJson
+            };
+
+            var testDelivery = new Models.WebhookDelivery
+            {
+                SiteId = _alias.SiteId,
+                EventId = testEvent.EventId,
+                WebhookSubscriptionId = 0,
+                DestinationUrl = endpoint.Url,
+                Status = Enums.WebhookDeliveryStatus.Processing,
+                NextAttemptUtc = now
+            };
+
+            var timeoutSeconds = endpoint.TimeoutSeconds > 0
+                ? Math.Clamp(endpoint.TimeoutSeconds, 1, _maxTimeoutSeconds)
+                : _defaultTimeoutSeconds;
+
+            WebhookHttpResult httpResult;
+            try
+            {
+                httpResult = await _transport.SendAsync(testEvent, testDelivery, timeoutSeconds, signingSecret, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                _logger.Log(
+                    _alias.SiteId,
+                    LogLevel.Error,
+                    this,
+                    LogFunction.Other,
+                    exception,
+                    "Webhook Endpoint Test Transport Failed {WebhookEndpointId}",
+                    webhookEndpointId);
+
+                httpResult = WebhookHttpResult.Failure(null, "Unexpected endpoint test error.", WebhookFailureCategories.Unexpected);
+            }
+
+            _logger.Log(
+                _alias.SiteId,
+                httpResult.Succeeded ? LogLevel.Information : LogLevel.Warning,
+                this,
+                LogFunction.Security,
+                httpResult.Succeeded ? "Webhook Endpoint Test Succeeded {WebhookEndpointId} {StatusCode}" : "Webhook Endpoint Test Failed {WebhookEndpointId} {StatusCode} {FailureCategory}",
+                webhookEndpointId,
+                httpResult.StatusCode,
+                httpResult.FailureCategory);
+
+            return BuildTestResult(
+                httpResult.Succeeded,
+                httpResult.StatusCode,
+                httpResult.FailureCategory,
+                httpResult.Succeeded ? "Endpoint test request succeeded." : httpResult.Error);
+        }
+
+        private static Models.WebhookEndpointTestResult BuildTestResult(
+            bool succeeded,
+            int? statusCode,
+            string failureCategory,
+            string message)
+        {
+            return new Models.WebhookEndpointTestResult
+            {
+                Succeeded = succeeded,
+                StatusCode = statusCode,
+                FailureCategory = failureCategory,
+                Message = message
             };
         }
 

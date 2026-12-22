@@ -26,7 +26,13 @@ namespace StudioElf.Module.WebhookHubExample
         /// </summary>
         public static WebhookEventRegistration Create()
         {
-            return new WebhookEventRegistration(typeof(ContactCreatedEvent), EventType, SchemaVersion);
+            return new WebhookEventRegistration(
+                typeof(ContactCreatedEvent),
+                EventType,
+                SchemaVersion,
+                displayName: "Contact created",
+                description: "Published after a CRM contact is created.",
+                publisher: "StudioElf.Module.WebhookHubExample");
         }
     }
 }
