@@ -1,79 +1,644 @@
-@using StudioElf.Module.WebhookHub.Services
+@using System.Globalization
+@using StudioElf.Module.WebhookHub.Enums
 @using StudioElf.Module.WebhookHub.Models
+@using StudioElf.Module.WebhookHub.Services
 
 @namespace StudioElf.Module.WebhookHub
 @inherits ModuleBase
-@inject IWebhookHubService ClientWebhookHubService
-@inject NavigationManager NavigationManager
+@inject IWebhookEndpointService ClientEndpointService
+@inject IWebhookSubscriptionService ClientSubscriptionService
+@inject IWebhookDeliveryService ClientDeliveryService
 @inject IStringLocalizer<Index> Localizer
 
-@if (_WebhookHubs == null)
+@if (_loading)
 {
-    <p><em>Loading...</em></p>
+    <p><em>@Localizer["Loading"]</em></p>
 }
 else
 {
-    <ActionLink Action="Add" Security="SecurityAccessLevel.Edit" Text="Add WebhookHub" ResourceKey="Add" />
-    <br />
-    <br />
-    @if (@_WebhookHubs.Count != 0)
-    {
-        <Pager Items="@_WebhookHubs">
-            <Header>
-                <th style="width: 1px;">&nbsp;</th>
-                <th style="width: 1px;">&nbsp;</th>
-                <th>@Localizer["Name"]</th>
-            </Header>
-            <Row>
-                <td><ActionLink Action="Edit" Parameters="@($"id=" + context.WebhookHubId.ToString())" ResourceKey="Edit"  /></td>
-                <td><ActionDialog Header="Delete WebhookHub" Message="Are You Sure You Wish To Delete This WebhookHub?" Action="Delete" Security="SecurityAccessLevel.Edit" Class="btn btn-danger" OnClick="@(async () => await Delete(context))" ResourceKey="Delete"  Id="@context.WebhookHubId.ToString()" /></td>
-                <td>@context.Name</td>
-            </Row>
-        </Pager>
-    }
-    else
-    {
-        <p>@Localizer["Message.DisplayNone"]</p>
-    }
+    <div class="wh-admin">
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">@Localizer["Endpoints"]</h5>
+                @if (_canEdit)
+                {
+                    <button type="button" class="btn btn-primary btn-sm" @onclick="ShowAddEndpoint">@Localizer["AddEndpoint"]</button>
+                }
+            </div>
+            <div class="card-body">
+                @if (_showEndpointForm)
+                {
+                    <div class="border rounded p-3 mb-3 bg-light">
+                        <h6>@(_editingEndpointId == 0 ? Localizer["AddEndpoint"] : Localizer["EditEndpoint"])</h6>
+                        <div class="row g-2">
+                            <div class="col-md-4">
+                                <label class="form-label" for="wh-endpoint-name">@Localizer["EndpointName"]</label>
+                                <input id="wh-endpoint-name" class="form-control" @bind="_endpointName" maxlength="200" />
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label" for="wh-endpoint-url">@Localizer["EndpointUrl"]</label>
+                                <input id="wh-endpoint-url" class="form-control" @bind="_endpointUrl" maxlength="2000" placeholder="https://" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label" for="wh-endpoint-timeout">@Localizer["TimeoutSeconds"]</label>
+                                <input id="wh-endpoint-timeout" type="number" class="form-control" min="1" max="600" @bind="_endpointTimeoutSeconds" />
+                            </div>
+                            <div class="col-md-1 d-flex align-items-end">
+                                <div class="form-check mb-2">
+                                    <input id="wh-endpoint-enabled" type="checkbox" class="form-check-input" @bind="_endpointEnabled" />
+                                    <label class="form-check-label" for="wh-endpoint-enabled">@Localizer["Enabled"]</label>
+                                </div>
+                            </div>
+                        </div>
+                        @if (!string.IsNullOrEmpty(_endpointError))
+                        {
+                            <div class="text-danger small mt-2">@_endpointError</div>
+                        }
+                        <div class="mt-3">
+                            <button type="button" class="btn btn-success btn-sm" @onclick="SaveEndpointAsync">@Localizer["Save"]</button>
+                            <button type="button" class="btn btn-secondary btn-sm ms-1" @onclick="CancelEndpoint">@Localizer["Cancel"]</button>
+                        </div>
+                    </div>
+                }
+
+                @if (_endpoints.Count == 0)
+                {
+                    <p class="mb-0">@Localizer["NoEndpoints"]</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-striped table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>@Localizer["EndpointName"]</th>
+                                    <th>@Localizer["EndpointUrl"]</th>
+                                    <th>@Localizer["TimeoutSeconds"]</th>
+                                    <th>@Localizer["Status"]</th>
+                                    @if (_canEdit)
+                                    {
+                                        <th>@Localizer["Actions"]</th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var endpoint in _endpoints)
+                                {
+                                    <tr>
+                                        <td>@endpoint.Name</td>
+                                        <td class="wh-url">@endpoint.Url</td>
+                                        <td>@endpoint.TimeoutSeconds</td>
+                                        <td>
+                                            <span class="badge @(endpoint.IsEnabled ? "bg-success" : "bg-secondary")">@EnabledText(endpoint.IsEnabled)</span>
+                                        </td>
+                                        @if (_canEdit)
+                                        {
+                                            <td class="text-nowrap">
+                                                <button type="button" class="btn btn-secondary btn-sm" @onclick="() => ShowEditEndpoint(endpoint)">@Localizer["Edit"]</button>
+                                                <ActionDialog Header="@Localizer["DeleteEndpoint.Header"]"
+                                                              Message="@Localizer["DeleteEndpoint.Message"]"
+                                                              Action="Delete"
+                                                              Text="@Localizer["Delete"]"
+                                                              Security="SecurityAccessLevel.Edit"
+                                                              Class="btn btn-danger btn-sm ms-1"
+                                                              OnClick="@(async () => await DeleteEndpointAsync(endpoint))"
+                                                              ResourceKey="DeleteEndpoint"
+                                                              Id="@endpoint.WebhookEndpointId.ToString()" />
+                                            </td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">@Localizer["Subscriptions"]</h5>
+                @if (_canEdit)
+                {
+                    <button type="button" class="btn btn-primary btn-sm" disabled="@(_endpoints.Count == 0 || _eventTypes.Count == 0)" @onclick="ShowAddSubscription">@Localizer["AddSubscription"]</button>
+                }
+            </div>
+            <div class="card-body">
+                @if (_eventTypes.Count == 0)
+                {
+                    <p class="text-muted">@Localizer["NoEventTypes"]</p>
+                }
+                @if (_showSubscriptionForm)
+                {
+                    <div class="border rounded p-3 mb-3 bg-light">
+                        <h6>@(_editingSubscriptionId == 0 ? Localizer["AddSubscription"] : Localizer["EditSubscription"])</h6>
+                        <div class="row g-2">
+                            <div class="col-md-5">
+                                <label class="form-label" for="wh-subscription-endpoint">@Localizer["Endpoint"]</label>
+                                <select id="wh-subscription-endpoint" class="form-select" @bind="_subscriptionEndpointId">
+                                    <option value="0">@Localizer["SelectEndpoint"]</option>
+                                    @foreach (var endpoint in _endpoints)
+                                    {
+                                        <option value="@endpoint.WebhookEndpointId">@endpoint.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label" for="wh-subscription-event">@Localizer["EventType"]</label>
+                                <select id="wh-subscription-event" class="form-select" @bind="_subscriptionEventType">
+                                    <option value="">@Localizer["SelectEventType"]</option>
+                                    @foreach (var eventType in EventTypeOptions)
+                                    {
+                                        <option value="@eventType">@eventType</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-2 d-flex align-items-end">
+                                <div class="form-check mb-2">
+                                    <input id="wh-subscription-enabled" type="checkbox" class="form-check-input" @bind="_subscriptionEnabled" />
+                                    <label class="form-check-label" for="wh-subscription-enabled">@Localizer["Enabled"]</label>
+                                </div>
+                            </div>
+                        </div>
+                        @if (!string.IsNullOrEmpty(_subscriptionError))
+                        {
+                            <div class="text-danger small mt-2">@_subscriptionError</div>
+                        }
+                        <div class="mt-3">
+                            <button type="button" class="btn btn-success btn-sm" @onclick="SaveSubscriptionAsync">@Localizer["Save"]</button>
+                            <button type="button" class="btn btn-secondary btn-sm ms-1" @onclick="CancelSubscription">@Localizer["Cancel"]</button>
+                        </div>
+                    </div>
+                }
+
+                @if (_subscriptions.Count == 0)
+                {
+                    <p class="mb-0">@Localizer["NoSubscriptions"]</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-striped table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>@Localizer["EventType"]</th>
+                                    <th>@Localizer["Endpoint"]</th>
+                                    <th>@Localizer["Status"]</th>
+                                    @if (_canEdit)
+                                    {
+                                        <th>@Localizer["Actions"]</th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var subscription in _subscriptions)
+                                {
+                                    <tr>
+                                        <td>@subscription.EventType</td>
+                                        <td>@EndpointName(subscription.WebhookEndpointId)</td>
+                                        <td>
+                                            <span class="badge @(subscription.IsEnabled ? "bg-success" : "bg-secondary")">@EnabledText(subscription.IsEnabled)</span>
+                                        </td>
+                                        @if (_canEdit)
+                                        {
+                                            <td class="text-nowrap">
+                                                <button type="button" class="btn btn-secondary btn-sm" @onclick="() => ShowEditSubscription(subscription)">@Localizer["Edit"]</button>
+                                                <ActionDialog Header="@Localizer["DeleteSubscription.Header"]"
+                                                              Message="@Localizer["DeleteSubscription.Message"]"
+                                                              Action="Delete"
+                                                              Text="@Localizer["Delete"]"
+                                                              Security="SecurityAccessLevel.Edit"
+                                                              Class="btn btn-danger btn-sm ms-1"
+                                                              OnClick="@(async () => await DeleteSubscriptionAsync(subscription))"
+                                                              ResourceKey="DeleteSubscription"
+                                                              Id="@subscription.WebhookSubscriptionId.ToString()" />
+                                            </td>
+                                        }
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">@Localizer["Deliveries"]</h5>
+                <button type="button" class="btn btn-secondary btn-sm" @onclick="RefreshDeliveriesAsync">@Localizer["Refresh"]</button>
+            </div>
+            <div class="card-body">
+                @if (_deliveries.Count == 0)
+                {
+                    <p class="mb-0">@Localizer["NoDeliveries"]</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-striped table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>@Localizer["Status"]</th>
+                                    <th>@Localizer["EventId"]</th>
+                                    <th>@Localizer["Attempts"]</th>
+                                    <th>@Localizer["NextAttempt"]</th>
+                                    <th>@Localizer["LastAttempt"]</th>
+                                    <th>@Localizer["LastStatus"]</th>
+                                    <th>@Localizer["LastError"]</th>
+                                    <th>@Localizer["Destination"]</th>
+                                    <th>@Localizer["Actions"]</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var delivery in _deliveries)
+                                {
+                                    <tr>
+                                        <td><span class="badge @StatusBadgeClass(delivery.Status)">@StatusText(delivery.Status)</span></td>
+                                        <td class="wh-id">@delivery.EventId</td>
+                                        <td>@delivery.AttemptCount</td>
+                                        <td class="wh-date">@FormatUtc(delivery.NextAttemptUtc)</td>
+                                        <td class="wh-date">@FormatUtc(delivery.LastAttemptUtc)</td>
+                                        <td>@delivery.LastStatusCode</td>
+                                        <td class="small">@delivery.LastError</td>
+                                        <td class="wh-url">@delivery.DestinationUrl</td>
+                                        <td class="text-nowrap">
+                                            <button type="button" class="btn btn-secondary btn-sm" @onclick="() => ToggleAttemptsAsync(delivery)">
+                                                @(_attemptsDeliveryId == delivery.WebhookDeliveryId ? Localizer["HideAttempts"] : Localizer["ViewAttempts"])
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    @if (_attemptsDeliveryId == delivery.WebhookDeliveryId)
+                                    {
+                                        <tr>
+                                            <td colspan="9" class="bg-light">
+                                                @if (!string.IsNullOrEmpty(_attemptsError))
+                                                {
+                                                    <div class="text-danger small">@_attemptsError</div>
+                                                }
+                                                else if (_attempts.Count == 0)
+                                                {
+                                                    <div class="small text-muted">@Localizer["NoAttempts"]</div>
+                                                }
+                                                else
+                                                {
+                                                    <table class="table table-sm mb-0">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>@Localizer["Attempt"]</th>
+                                                                <th>@Localizer["Started"]</th>
+                                                                <th>@Localizer["Completed"]</th>
+                                                                <th>@Localizer["Duration"]</th>
+                                                                <th>@Localizer["HttpStatus"]</th>
+                                                                <th>@Localizer["Result"]</th>
+                                                                <th>@Localizer["LastError"]</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @foreach (var attempt in _attempts)
+                                                            {
+                                                                <tr>
+                                                                    <td>@attempt.AttemptNumber</td>
+                                                                    <td class="wh-date">@FormatUtc(attempt.StartedUtc)</td>
+                                                                    <td class="wh-date">@FormatUtc(attempt.CompletedUtc)</td>
+                                                                    <td>@attempt.DurationMilliseconds</td>
+                                                                    <td>@attempt.HttpStatusCode</td>
+                                                                    <td>
+                                                                        <span class="badge @(attempt.Success ? "bg-success" : "bg-danger")">@(attempt.Success ? Localizer["Success"] : Localizer["Failure"])</span>
+                                                                    </td>
+                                                                    <td class="small">@attempt.Error</td>
+                                                                </tr>
+                                                            }
+                                                        </tbody>
+                                                    </table>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
 }
 
 @code {
-    public override string RenderMode => RenderModes.Static;
+    public override string RenderMode => RenderModes.Interactive;
 
     public override List<Resource> Resources => new List<Resource>()
     {
-        new Stylesheet("_content/StudioElf.Module.WebhookHub/Module.css"),
-        new Script("_content/StudioElf.Module.WebhookHub/Module.js")
+        new Stylesheet("_content/StudioElf.Module.WebhookHub/Module.css")
     };
 
-    List<WebhookHub> _WebhookHubs;
+    private bool _loading = true;
+    private bool _canEdit;
+    private List<WebhookEndpoint> _endpoints = new();
+    private List<WebhookSubscription> _subscriptions = new();
+    private List<string> _eventTypes = new();
+    private List<WebhookDelivery> _deliveries = new();
+
+    private bool _showEndpointForm;
+    private int _editingEndpointId;
+    private string _endpointName = string.Empty;
+    private string _endpointUrl = string.Empty;
+    private int _endpointTimeoutSeconds = 30;
+    private bool _endpointEnabled = true;
+    private string _endpointError;
+
+    private bool _showSubscriptionForm;
+    private int _editingSubscriptionId;
+    private int _subscriptionEndpointId;
+    private string _subscriptionEventType = string.Empty;
+    private bool _subscriptionEnabled = true;
+    private string _subscriptionError;
+
+    private int? _attemptsDeliveryId;
+    private List<WebhookDeliveryAttempt> _attempts = new();
+    private string _attemptsError;
 
     protected override async Task OnInitializedAsync()
     {
+        _canEdit = IsAuthorizedPermission(PermissionNames.Edit);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
         try
         {
-            _WebhookHubs = await ClientWebhookHubService.GetWebhookHubsAsync(ModuleState.ModuleId);
+            _endpoints = await ClientEndpointService.GetEndpointsAsync(ModuleState.ModuleId);
+            _subscriptions = await ClientSubscriptionService.GetSubscriptionsAsync(ModuleState.ModuleId);
+            _eventTypes = await ClientSubscriptionService.GetRegisteredEventTypesAsync(ModuleState.ModuleId);
+            _deliveries = await ClientDeliveryService.GetDeliveriesAsync(ModuleState.ModuleId);
         }
         catch (Exception ex)
         {
-            await logger.LogError(ex, "Error Loading WebhookHub {Error}", ex.Message);
+            await logger.LogError(ex, "Error Loading Webhook Hub Administration {Error}", ex.Message);
             AddModuleMessage(Localizer["Message.LoadError"], MessageType.Error);
+        }
+        finally
+        {
+            _loading = false;
         }
     }
 
-    private async Task Delete(WebhookHub WebhookHub)
+    private async Task RefreshDeliveriesAsync()
     {
         try
         {
-            await ClientWebhookHubService.DeleteWebhookHubAsync(WebhookHub.WebhookHubId, ModuleState.ModuleId);
-            await logger.LogInformation("WebhookHub Deleted {WebhookHub}", WebhookHub);
-            _WebhookHubs = await ClientWebhookHubService.GetWebhookHubsAsync(ModuleState.ModuleId);
-            StateHasChanged();
+            _deliveries = await ClientDeliveryService.GetDeliveriesAsync(ModuleState.ModuleId);
         }
         catch (Exception ex)
         {
-            await logger.LogError(ex, "Error Deleting WebhookHub {WebhookHub} {Error}", WebhookHub, ex.Message);
-            AddModuleMessage(Localizer["Message.DeleteError"], MessageType.Error);
+            await logger.LogError(ex, "Error Loading Webhook Deliveries {Error}", ex.Message);
+            AddModuleMessage(Localizer["Message.DeliveriesLoadError"], MessageType.Error);
         }
+    }
+
+    private void ShowAddEndpoint()
+    {
+        _editingEndpointId = 0;
+        _endpointName = string.Empty;
+        _endpointUrl = string.Empty;
+        _endpointTimeoutSeconds = 30;
+        _endpointEnabled = true;
+        _endpointError = null;
+        _showEndpointForm = true;
+    }
+
+    private void ShowEditEndpoint(WebhookEndpoint endpoint)
+    {
+        _editingEndpointId = endpoint.WebhookEndpointId;
+        _endpointName = endpoint.Name;
+        _endpointUrl = endpoint.Url;
+        _endpointTimeoutSeconds = endpoint.TimeoutSeconds;
+        _endpointEnabled = endpoint.IsEnabled;
+        _endpointError = null;
+        _showEndpointForm = true;
+    }
+
+    private void CancelEndpoint()
+    {
+        _showEndpointForm = false;
+        _endpointError = null;
+    }
+
+    private async Task SaveEndpointAsync()
+    {
+        _endpointError = null;
+        var name = (_endpointName ?? string.Empty).Trim();
+        var url = (_endpointUrl ?? string.Empty).Trim();
+
+        if (string.IsNullOrWhiteSpace(name)
+            || string.IsNullOrWhiteSpace(url)
+            || _endpointTimeoutSeconds < 1
+            || _endpointTimeoutSeconds > 600)
+        {
+            _endpointError = Localizer["Message.EndpointValidation"];
+            return;
+        }
+
+        try
+        {
+            var endpoint = new WebhookEndpoint
+            {
+                WebhookEndpointId = _editingEndpointId,
+                Name = name,
+                Url = url,
+                IsEnabled = _endpointEnabled,
+                TimeoutSeconds = _endpointTimeoutSeconds
+            };
+
+            var saved = _editingEndpointId == 0
+                ? await ClientEndpointService.AddEndpointAsync(endpoint, ModuleState.ModuleId)
+                : await ClientEndpointService.UpdateEndpointAsync(endpoint, ModuleState.ModuleId);
+
+            if (saved == null)
+            {
+                _endpointError = Localizer["Message.EndpointSaveError"];
+                return;
+            }
+
+            _showEndpointForm = false;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            await logger.LogError(ex, "Error Saving Webhook Endpoint {Error}", ex.Message);
+            _endpointError = Localizer["Message.EndpointSaveError"];
+        }
+    }
+
+    private async Task DeleteEndpointAsync(WebhookEndpoint endpoint)
+    {
+        try
+        {
+            await ClientEndpointService.DeleteEndpointAsync(endpoint.WebhookEndpointId, ModuleState.ModuleId);
+            await logger.LogInformation("Webhook Endpoint Deleted {WebhookEndpointId}", endpoint.WebhookEndpointId);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            await logger.LogError(ex, "Error Deleting Webhook Endpoint {WebhookEndpointId} {Error}", endpoint.WebhookEndpointId, ex.Message);
+            AddModuleMessage(Localizer["Message.EndpointDeleteError"], MessageType.Error);
+        }
+    }
+
+    private void ShowAddSubscription()
+    {
+        _editingSubscriptionId = 0;
+        _subscriptionEndpointId = _endpoints.FirstOrDefault()?.WebhookEndpointId ?? 0;
+        _subscriptionEventType = _eventTypes.FirstOrDefault() ?? string.Empty;
+        _subscriptionEnabled = true;
+        _subscriptionError = null;
+        _showSubscriptionForm = true;
+    }
+
+    private void ShowEditSubscription(WebhookSubscription subscription)
+    {
+        _editingSubscriptionId = subscription.WebhookSubscriptionId;
+        _subscriptionEndpointId = subscription.WebhookEndpointId;
+        _subscriptionEventType = subscription.EventType;
+        _subscriptionEnabled = subscription.IsEnabled;
+        _subscriptionError = null;
+        _showSubscriptionForm = true;
+    }
+
+    private void CancelSubscription()
+    {
+        _showSubscriptionForm = false;
+        _subscriptionError = null;
+    }
+
+    private async Task SaveSubscriptionAsync()
+    {
+        _subscriptionError = null;
+
+        if (_subscriptionEndpointId <= 0 || string.IsNullOrWhiteSpace(_subscriptionEventType))
+        {
+            _subscriptionError = Localizer["Message.SubscriptionValidation"];
+            return;
+        }
+
+        try
+        {
+            var subscription = new WebhookSubscription
+            {
+                WebhookSubscriptionId = _editingSubscriptionId,
+                WebhookEndpointId = _subscriptionEndpointId,
+                EventType = _subscriptionEventType,
+                IsEnabled = _subscriptionEnabled
+            };
+
+            var saved = _editingSubscriptionId == 0
+                ? await ClientSubscriptionService.AddSubscriptionAsync(subscription, ModuleState.ModuleId)
+                : await ClientSubscriptionService.UpdateSubscriptionAsync(subscription, ModuleState.ModuleId);
+
+            if (saved == null)
+            {
+                _subscriptionError = Localizer["Message.SubscriptionSaveError"];
+                return;
+            }
+
+            _showSubscriptionForm = false;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            await logger.LogError(ex, "Error Saving Webhook Subscription {Error}", ex.Message);
+            _subscriptionError = Localizer["Message.SubscriptionSaveError"];
+        }
+    }
+
+    private async Task DeleteSubscriptionAsync(WebhookSubscription subscription)
+    {
+        try
+        {
+            await ClientSubscriptionService.DeleteSubscriptionAsync(subscription.WebhookSubscriptionId, ModuleState.ModuleId);
+            await logger.LogInformation("Webhook Subscription Deleted {WebhookSubscriptionId}", subscription.WebhookSubscriptionId);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            await logger.LogError(ex, "Error Deleting Webhook Subscription {WebhookSubscriptionId} {Error}", subscription.WebhookSubscriptionId, ex.Message);
+            AddModuleMessage(Localizer["Message.SubscriptionDeleteError"], MessageType.Error);
+        }
+    }
+
+    private async Task ToggleAttemptsAsync(WebhookDelivery delivery)
+    {
+        if (_attemptsDeliveryId == delivery.WebhookDeliveryId)
+        {
+            _attemptsDeliveryId = null;
+            _attempts = new();
+            _attemptsError = null;
+            return;
+        }
+
+        _attemptsDeliveryId = delivery.WebhookDeliveryId;
+        _attempts = new();
+        _attemptsError = null;
+
+        try
+        {
+            _attempts = await ClientDeliveryService.GetAttemptsAsync(delivery.WebhookDeliveryId, ModuleState.ModuleId);
+        }
+        catch (Exception ex)
+        {
+            await logger.LogError(ex, "Error Loading Webhook Delivery Attempts {WebhookDeliveryId} {Error}", delivery.WebhookDeliveryId, ex.Message);
+            _attemptsError = Localizer["Message.AttemptsLoadError"];
+        }
+    }
+
+    private IEnumerable<string> EventTypeOptions
+    {
+        get
+        {
+            var options = _eventTypes.ToList();
+            if (!string.IsNullOrEmpty(_subscriptionEventType)
+                && !options.Contains(_subscriptionEventType, StringComparer.OrdinalIgnoreCase))
+            {
+                options.Insert(0, _subscriptionEventType);
+            }
+
+            return options;
+        }
+    }
+
+    private string EndpointName(int webhookEndpointId)
+    {
+        return _endpoints.FirstOrDefault(item => item.WebhookEndpointId == webhookEndpointId)?.Name
+            ?? Localizer["UnknownEndpoint"];
+    }
+
+    private string EnabledText(bool enabled) => enabled ? Localizer["Enabled"] : Localizer["Disabled"];
+
+    private string StatusText(WebhookDeliveryStatus status)
+    {
+        var localized = Localizer[$"Status.{status}"];
+        return localized.ResourceNotFound ? status.ToString() : localized.Value;
+    }
+
+    private static string StatusBadgeClass(WebhookDeliveryStatus status)
+    {
+        return status switch
+        {
+            WebhookDeliveryStatus.Succeeded => "bg-success",
+            WebhookDeliveryStatus.Failed => "bg-danger",
+            WebhookDeliveryStatus.RetryScheduled => "bg-warning text-dark",
+            WebhookDeliveryStatus.Processing => "bg-info text-dark",
+            _ => "bg-secondary"
+        };
+    }
+
+    private static string FormatUtc(DateTime? value)
+    {
+        return value.HasValue
+            ? value.Value.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + " UTC"
+            : string.Empty;
     }
 }

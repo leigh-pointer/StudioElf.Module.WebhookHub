@@ -7,7 +7,7 @@ StudioElf Webhook Hub is an open-source integration infrastructure project desig
 
 It aims to make it straightforward for Oqtane framework components and independently developed modules to publish business events to external systems without each module having to implement its own webhook infrastructure.
 
-**Project status:** Phase 2 in progress — delivery data model, subscription matching and atomic delivery creation implemented. External delivery is not yet implemented.
+**Project status:** Phase 2 complete - endpoints, subscriptions, background delivery engine, retries, attempt history and basic administration UI implemented. Native Oqtane event integration and Phase 3 security remain planned.
 
 ---
 
@@ -99,14 +99,14 @@ The implementation will follow established Oqtane conventions for:
 - Logging and diagnostics.
 - Client and server responsibilities.
 
-The current supported versions are Oqtane 11.0.0 and .NET 11.0.
+The current supported versions are Oqtane 11.0.1 and .NET 11.0.
 
 ## Building and testing
 
 ### Prerequisites
 
 - .NET SDK 11.0.
-- Oqtane 11.0.0 framework source checked out beside this repository as `../oqtane.framework` and built in Debug. The module compiles against the assemblies in `oqtane.framework/Oqtane.Server/bin/Debug/net11.0`.
+- Oqtane 11.0.1 framework source checked out beside this repository as `../oqtane.framework` and built in Debug. The module compiles against the assemblies in `oqtane.framework/Oqtane.Server/bin/Debug/net11.0`.
 - If the framework lives elsewhere, override `OqtaneFrameworkPath` or `OqtaneFrameworkBinPath`, for example:
   `dotnet build StudioElf.Module.WebhookHub.slnx -p:OqtaneFrameworkPath=C:\src\oqtane.framework`.
 - The packaging scripts honour the `OQTANE_FRAMEWORK_PATH` environment variable.
@@ -116,7 +116,7 @@ dotnet build StudioElf.Module.WebhookHub.slnx
 dotnet test Tests/StudioElf.Module.WebhookHub.Tests.csproj
 ```
 
-GitHub Actions builds Oqtane `v11.0.0`, the solution and the tests on every push and pull request (`.github/workflows/build.yml`).
+GitHub Actions builds Oqtane `v11.0.1`, the solution and the tests on every push and pull request (`.github/workflows/build.yml`).
 
 ## Project structure
 

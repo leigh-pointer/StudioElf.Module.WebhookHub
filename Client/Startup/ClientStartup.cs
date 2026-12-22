@@ -13,6 +13,21 @@ namespace StudioElf.Module.WebhookHub.Startup
             {
                 services.AddScoped<IWebhookHubService, ClientWebhookHubService>();
             }
+
+            if (!services.Any(s => s.ServiceType == typeof(IWebhookEndpointService)))
+            {
+                services.AddScoped<IWebhookEndpointService, ClientWebhookEndpointService>();
+            }
+
+            if (!services.Any(s => s.ServiceType == typeof(IWebhookSubscriptionService)))
+            {
+                services.AddScoped<IWebhookSubscriptionService, ClientWebhookSubscriptionService>();
+            }
+
+            if (!services.Any(s => s.ServiceType == typeof(IWebhookDeliveryService)))
+            {
+                services.AddScoped<IWebhookDeliveryService, ClientWebhookDeliveryService>();
+            }
         }
     }
 }

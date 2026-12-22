@@ -1,9 +1,13 @@
 using System;
+using System.Linq;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Oqtane.Infrastructure;
+using StudioElf.Module.WebhookHub.Delivery;
 using StudioElf.Module.WebhookHub.Events;
 using StudioElf.Module.WebhookHub.Repository;
 using StudioElf.Module.WebhookHub.Services;
@@ -43,6 +47,23 @@ namespace StudioElf.Module.WebhookHub.Startup
             services.AddTransient<IWebhookDeliveryAttemptRepository, WebhookDeliveryAttemptRepository>();
             services.AddTransient<IWebhookEndpointService, WebhookEndpointService>();
             services.AddTransient<IWebhookSubscriptionService, WebhookSubscriptionService>();
+            services.AddTransient<IWebhookDeliveryService, WebhookDeliveryService>();
+
+            // Phase 2.3 background delivery engine
+            services.AddSingleton(sp => WebhookDeliveryWorkerOptions.FromConfiguration(sp.GetService<IConfigurationRoot>()));
+            services.AddSingleton<IWebhookDestinationValidator>(_ => new WebhookDestinationValidator());
+            services.AddTransient<IWebhookHttpTransport, WebhookHttpTransport>();
+            services.AddSingleton<WebhookRetryPolicy>();
+            services.AddTransient<IWebhookDeliveryProcessor, WebhookDeliveryProcessor>();
+            services.AddHttpClient(WebhookHttpClient.Name)
+                .ConfigurePrimaryHttpMessageHandler(sp => WebhookHttpClient.CreateHandler(sp.GetRequiredService<IWebhookDestinationValidator>()));
+
+            // Oqtane auto-registers IHostedService types found in module assemblies. Only
+            // register explicitly when auto-registration has not already added the worker.
+            if (!services.Any(item => item.ServiceType == typeof(IHostedService) && item.ImplementationType == typeof(WebhookDeliveryWorker)))
+            {
+                services.AddHostedService<WebhookDeliveryWorker>();
+            }
         }
     }
 }

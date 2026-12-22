@@ -10,6 +10,7 @@
     <File Path="docs/ai-decision-timeline.md" />
     <File Path="Phase-1-specification.md" />
     <File Path="Phase-2-specification.md" />
+    <File Path="Phase-3-specification.md" />
     <File Path="Roadmap.md" />
   </Folder>
   <Folder Name="/.github/">

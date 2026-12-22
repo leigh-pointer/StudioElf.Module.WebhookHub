@@ -18,11 +18,11 @@ jobs:
         with:
           path: StudioElf.Module.WebhookHub
 
-      - name: Check out Oqtane 11.0.0 framework
+      - name: Check out Oqtane 11.0.1 framework
         uses: actions/checkout@v4
         with:
           repository: oqtane/oqtane.framework
-          ref: v11.0.0
+          ref: v11.0.1
           path: oqtane.framework
 
       - name: Install .NET SDK

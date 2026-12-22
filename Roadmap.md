@@ -8,7 +8,7 @@ The project is being developed incrementally, establishing a reusable event publ
 
 The roadmap represents planned functionality, not a declaration that all listed capabilities are currently implemented.
 
-**Current project status:** Phase 2 in progress (2026-12-04). Delivery data model, subscription matching and atomic delivery creation are implemented. The delivery engine has not started.
+**Current project status:** Phase 2 complete (2026-12-22). Delivery model, subscription matching, atomic delivery creation, background delivery engine, retry and recovery, and basic administration are implemented. Next: native Oqtane event integration, then Phase 3 security and administration.
 
 ## Phase 1: Foundation
 
@@ -195,11 +195,11 @@ Features may be refined, reprioritised or deferred as implementation experience 
 
 ## Current milestone
 
-**Phase 1: Foundation — complete**
+**Phase 2: Reliable webhook delivery - complete**
 
-The publishing contract, event envelope, registry, event capture and persistence are
-implemented and covered by automated tests. The next milestone is Phase 2: reliable
-webhook delivery.
+Endpoints, subscriptions, durable delivery records, background HTTP delivery, retry and
+recovery, attempt history and basic administration are implemented. The next workstream
+is native Oqtane event integration, followed by Phase 3 security and administration.
 
 ---
 

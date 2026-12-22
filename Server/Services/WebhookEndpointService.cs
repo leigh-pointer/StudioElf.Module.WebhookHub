@@ -158,16 +158,18 @@ namespace StudioElf.Module.WebhookHub.Services
 
             if (string.IsNullOrWhiteSpace(endpoint.Name) || endpoint.Name.Length > 200)
             {
-                _logger.Log(LogLevel.Error, this, LogFunction.Create, "Webhook Endpoint Validation Failed: Invalid Name {Name}", endpoint.Name);
+                _logger.Log(LogLevel.Error, this, LogFunction.Create, "Webhook Endpoint Validation Failed: Invalid Name");
                 return false;
             }
 
             if (string.IsNullOrWhiteSpace(endpoint.Url)
                 || endpoint.Url.Length > 2000
                 || !Uri.TryCreate(endpoint.Url, UriKind.Absolute, out var uri)
-                || uri.Scheme != Uri.UriSchemeHttps)
+                || uri.Scheme != Uri.UriSchemeHttps
+                || !string.IsNullOrEmpty(uri.UserInfo))
             {
-                _logger.Log(LogLevel.Error, this, LogFunction.Security, "Webhook Endpoint Validation Failed: Invalid Or Non-HTTPS Url {Url}", endpoint.Url);
+                // Destination URLs may contain signed query parameters; never log the URL.
+                _logger.Log(LogLevel.Error, this, LogFunction.Security, "Webhook Endpoint Validation Failed: Invalid Or Non-HTTPS Url");
                 return false;
             }
 

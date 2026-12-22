@@ -18,6 +18,10 @@ namespace StudioElf.Module.WebhookHub.Services
             int moduleId,
             CancellationToken cancellationToken = default);
 
+        Task<List<string>> GetRegisteredEventTypesAsync(
+            int moduleId,
+            CancellationToken cancellationToken = default);
+
         Task<Models.WebhookSubscription> AddSubscriptionAsync(
             Models.WebhookSubscription subscription,
             int moduleId,

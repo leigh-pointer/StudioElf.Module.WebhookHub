@@ -119,6 +119,27 @@ public class WebhookSubscriptionServiceTests
     }
 
     [Fact]
+    public async Task GetRegisteredEventTypesAsync_ReturnsSortedRegisteredTypes()
+    {
+        var (service, _, _, _, _) = CreateService();
+
+        var eventTypes = await service.GetRegisteredEventTypesAsync(_moduleId);
+
+        Assert.Equal(new[] { "contact.created", "order.placed" }, eventTypes);
+    }
+
+    [Fact]
+    public async Task GetRegisteredEventTypesAsync_UnauthorizedReturnsEmpty()
+    {
+        var (service, _, _, _, log) = CreateService(authorized: false);
+
+        var eventTypes = await service.GetRegisteredEventTypesAsync(_moduleId);
+
+        Assert.Empty(eventTypes);
+        Assert.Contains(log.Entries, entry => entry.Message.Contains("Unauthorized"));
+    }
+
+    [Fact]
     public async Task GetSubscriptionAsync_IsSiteScoped()
     {
         var (service, subscriptions, endpoints, _, _) = CreateService();

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
@@ -13,6 +15,7 @@ using Oqtane.Infrastructure;
 using Oqtane.Models;
 using Oqtane.Repository;
 using Oqtane.Security;
+using StudioElf.Module.WebhookHub.Delivery;
 using StudioElf.Module.WebhookHub.Events;
 using StudioElf.Module.WebhookHub.Repository;
 using StudioElf.Module.WebhookHub.Services;
@@ -33,6 +36,18 @@ internal sealed class FixedTimeProvider : TimeProvider
     }
 
     public override DateTimeOffset GetUtcNow() => _utcNow;
+}
+
+internal sealed class MutableTimeProvider : TimeProvider
+{
+    public DateTimeOffset UtcNow { get; set; }
+
+    public MutableTimeProvider(DateTimeOffset utcNow)
+    {
+        UtcNow = utcNow;
+    }
+
+    public override DateTimeOffset GetUtcNow() => UtcNow;
 }
 
 internal sealed class FakeTenantManager : ITenantManager
@@ -326,4 +341,147 @@ internal sealed class TestDbContextFactory : IDbContextFactory<WebhookHubContext
     }
 
     public WebhookHubContext CreateDbContext() => new TestableWebhookHubContext(_dependencies, _connectionString);
+}
+
+internal sealed class FakeTenantRepository : ITenantRepository
+{
+    public List<Tenant> Tenants { get; } = new();
+
+    public IEnumerable<Tenant> GetTenants() => Tenants;
+
+    public Tenant AddTenant(Tenant tenant)
+    {
+        if (tenant.TenantId <= 0)
+        {
+            tenant.TenantId = Tenants.Count + 1;
+        }
+
+        Tenants.Add(tenant);
+        return tenant;
+    }
+
+    public Tenant UpdateTenant(Tenant tenant)
+    {
+        var index = Tenants.FindIndex(item => item.TenantId == tenant.TenantId);
+        if (index >= 0)
+        {
+            Tenants[index] = tenant;
+        }
+
+        return tenant;
+    }
+
+    public Tenant GetTenant(int tenantId) => Tenants.FirstOrDefault(item => item.TenantId == tenantId)!;
+
+    public void DeleteTenant(int tenantId) => Tenants.RemoveAll(item => item.TenantId == tenantId);
+}
+
+internal sealed class FakeDestinationValidator : IWebhookDestinationValidator
+{
+    public bool Allow { get; set; } = true;
+
+    public List<Uri> ValidatedUris { get; } = new();
+
+    public Task ValidateAsync(Uri destination, CancellationToken cancellationToken = default)
+    {
+        ValidatedUris.Add(destination);
+
+        if (!Allow)
+        {
+            throw new WebhookDestinationException("Destination rejected.");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<System.Net.IPAddress>> ResolveAndValidateAsync(
+        string host,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Allow)
+        {
+            throw new WebhookDestinationException("Destination rejected.");
+        }
+
+        return Task.FromResult<IReadOnlyList<System.Net.IPAddress>>(
+            new[] { System.Net.IPAddress.Parse("93.184.216.34") });
+    }
+
+    public bool IsProhibited(System.Net.IPAddress address) => !Allow;
+}
+
+internal sealed class RecordedRequest
+{
+    public HttpMethod Method { get; init; } = HttpMethod.Get;
+
+    public Uri RequestUri { get; init; } = null!;
+
+    public Dictionary<string, string> Headers { get; init; } = new();
+
+    public string ContentType { get; init; } = string.Empty;
+
+    public string Body { get; init; } = string.Empty;
+}
+
+internal sealed class RecordingHttpMessageHandler : HttpMessageHandler
+{
+    private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> _responder;
+
+    public RecordingHttpMessageHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder)
+    {
+        _responder = responder;
+    }
+
+    public List<RecordedRequest> Requests { get; } = new();
+
+    public static RecordingHttpMessageHandler Respond(HttpStatusCode statusCode)
+    {
+        return new RecordingHttpMessageHandler((request, cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(statusCode)));
+    }
+
+    public static RecordingHttpMessageHandler RespondSequence(params HttpStatusCode[] statusCodes)
+    {
+        var queue = new Queue<HttpStatusCode>(statusCodes);
+        return new RecordingHttpMessageHandler((request, cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(queue.Dequeue())));
+    }
+
+    public static RecordingHttpMessageHandler Throw(Exception exception)
+    {
+        return new RecordingHttpMessageHandler((request, cancellationToken) => Task.FromException<HttpResponseMessage>(exception));
+    }
+
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        var body = request.Content == null
+            ? string.Empty
+            : await request.Content.ReadAsStringAsync(cancellationToken);
+
+        Requests.Add(new RecordedRequest
+        {
+            Method = request.Method,
+            RequestUri = request.RequestUri!,
+            Headers = request.Headers.ToDictionary(item => item.Key, item => string.Join(",", item.Value)),
+            ContentType = request.Content?.Headers.ContentType?.ToString() ?? string.Empty,
+            Body = body
+        });
+
+        return await _responder(request, cancellationToken);
+    }
+}
+
+internal sealed class FakeHttpClientFactory : IHttpClientFactory
+{
+    public HttpMessageHandler Handler { get; set; } = RecordingHttpMessageHandler.Respond(HttpStatusCode.OK);
+
+    public string? LastClientName { get; private set; }
+
+    public HttpClient CreateClient(string name)
+    {
+        LastClientName = name;
+        return new HttpClient(Handler, disposeHandler: false);
+    }
 }

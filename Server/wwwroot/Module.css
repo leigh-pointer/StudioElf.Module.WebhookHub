@@ -1,1 +1,17 @@
 /* Module Custom Styles */
+
+.wh-admin .wh-url {
+    max-width: 320px;
+    word-break: break-all;
+    font-size: 0.85rem;
+}
+
+.wh-admin .wh-id {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.8rem;
+}
+
+.wh-admin .wh-date {
+    white-space: nowrap;
+    font-size: 0.85rem;
+}

@@ -3,7 +3,7 @@
 ## Reliable Asynchronous Webhook Delivery
 
 **Phase:** 2  
-**Status:** In Progress — Phase 2.2 complete (2026-12-04)  
+**Status:** Complete - Phase 2.5 complete (2026-12-22); local verification passed, GitHub Actions pending account billing resolution  
 **Project:** StudioElf Webhook Hub  
 **Target:** Oqtane 11 / .NET 11
 
@@ -416,37 +416,43 @@ _Phase 2.2 complete (2026-12-04): endpoint and subscription services, registered
 
 ### Phase 2.3 - Delivery engine
 
-- [ ] Confirm Oqtane background service conventions.
-- [ ] Implement background worker.
-- [ ] Implement safe delivery claiming.
-- [ ] Implement processing leases.
-- [ ] Implement HTTP request construction.
-- [ ] Implement controlled HTTP transport.
-- [ ] Implement response classification.
-- [ ] Add worker tests.
+- [x] Confirm Oqtane background service conventions.
+- [x] Implement background worker.
+- [x] Implement safe delivery claiming.
+- [x] Implement processing leases.
+- [x] Implement HTTP request construction.
+- [x] Implement controlled HTTP transport.
+- [x] Implement response classification.
+- [x] Add worker tests.
+
+_Phase 2.3 complete (2026-12-22): background worker, atomic lease claiming, lease-aware completion, destination validation and HTTP transport; 151 automated tests pass._
 
 ### Phase 2.4 - Retry and recovery
 
-- [ ] Implement retry policy.
-- [ ] Implement exponential backoff and jitter.
-- [ ] Respect Retry-After.
-- [ ] Record delivery attempts.
-- [ ] Implement maximum attempt handling.
-- [ ] Implement lease recovery.
-- [ ] Add concurrency and recovery tests.
+- [x] Implement retry policy.
+- [x] Implement exponential backoff and jitter.
+- [x] Respect Retry-After.
+- [x] Record delivery attempts.
+- [x] Implement maximum attempt handling.
+- [x] Implement lease recovery.
+- [x] Add concurrency and recovery tests.
+
+_Phase 2.4 complete (2026-12-22): response classification, bounded exponential backoff with deterministic jitter, Retry-After handling, attempt history, RetryScheduled claiming and maximum attempt handling; 193 automated tests pass._
 
 ### Phase 2.5 - Administration and verification
 
-- [ ] Implement basic endpoint UI.
-- [ ] Implement basic subscription UI.
-- [ ] Display basic delivery status.
-- [ ] Verify permissions and site isolation.
-- [ ] Complete security review of outbound destination handling.
-- [ ] Verify database migrations.
-- [ ] Run complete automated test suite.
-- [ ] Verify clean build and CI.
-- [ ] Update architecture and roadmap.
-- [ ] Record Phase 2 verification results.
+- [x] Implement basic endpoint UI.
+- [x] Implement basic subscription UI.
+- [x] Display basic delivery status.
+- [x] Verify permissions and site isolation.
+- [x] Complete security review of outbound destination handling.
+- [x] Verify database migrations.
+- [x] Run complete automated test suite.
+- [x] Verify clean build (CI workflow updated; GitHub Actions run blocked by account billing lock).
+- [x] Update architecture and roadmap.
+- [x] Record Phase 2 verification results.
+
+_Phase 2.5 complete (2026-12-22): endpoint, subscription and delivery administration UI; controllers and client services; security review hardening; 201 automated tests pass._
 
 ## 14. Definition of done
 
@@ -486,6 +492,23 @@ The following remain outside the initial Phase 2 scope:
 - Native Oqtane event integration (`IEventSubscriber` bridge). This is a distinct integration workstream sequenced after Phase 2.5.
 
 These may be considered in Phase 3 or Phase 5.
+
+## 16. Phase 2 verification record
+
+**Date:** 2026-12-22
+**Environment:** Windows 11, .NET SDK 11.0.100, Oqtane 11.0.1, SQL Server LocalDB
+
+| Check | Result |
+|---|---|
+| `dotnet build StudioElf.Module.WebhookHub.slnx` | Succeeded, 0 warnings, 0 errors |
+| `dotnet test Tests/StudioElf.Module.WebhookHub.Tests.csproj` | 201 passed, 0 failed, 0 skipped |
+| Database migrations | `01.00.00.00`, `01.00.00.01`, `01.00.00.02` applied; module version `1.0.0.2`; six module tables and all indexes/foreign keys present; no schema change required in 2.5 |
+| Runtime smoke | Oqtane 11.0.1 started; root HTTP 200; `/api/WebhookEndpoint`, `/api/WebhookSubscription/events` and `/api/WebhookDelivery` mapped and returned 403 for anonymous requests; delivery worker claimed and processed a seeded delivery |
+| Permissions and site isolation | Service tests cover View/Edit authorization, forced ambient site, cross-site reads and cross-site attempt queries returning empty; controllers enforce module View/Edit policies and entity authorization |
+| Security review | HTTPS only, userinfo URLs rejected, private/loopback/link-local/CGNAT/multicast/reserved/documentation IPv4 and IPv6 rejected, DNS and connect-time IP validation, redirects and proxy disabled, timeouts bounded, lease exceeds maximum timeout, errors sanitised, destination URLs and payloads not logged |
+| CI | Workflow pinned to Oqtane `v11.0.1`; local build and test steps verified; GitHub Actions runs blocked by account billing lock |
+
+**Phase 2 status:** Implementation complete. CI run verification remains pending resolution of the GitHub account billing lock.
 
 ---
 

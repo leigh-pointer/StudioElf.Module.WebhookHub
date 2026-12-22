@@ -42,6 +42,18 @@ public class WebhookEndpointServiceTests
     }
 
     [Fact]
+    public async Task AddEndpointAsync_RejectsUrlCredentials()
+    {
+        var (service, endpoints, log) = CreateService();
+        var endpoint = CreateEndpoint();
+        endpoint.Url = "https://user:secret@example.com/hook";
+
+        Assert.Null(await service.AddEndpointAsync(endpoint, _moduleId));
+        Assert.Empty(endpoints.Endpoints);
+        Assert.DoesNotContain(log.Entries, entry => entry.Message.Contains("secret"));
+    }
+
+    [Fact]
     public async Task AddEndpointAsync_RejectsInvalidTimeout()
     {
         var (service, endpoints, _) = CreateService();

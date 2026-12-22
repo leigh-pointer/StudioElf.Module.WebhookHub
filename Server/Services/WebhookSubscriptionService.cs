@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -70,6 +71,23 @@ namespace StudioElf.Module.WebhookHub.Services
             }
 
             return await _repository.GetSubscriptionAsync(webhookSubscriptionId, _alias.SiteId, cancellationToken);
+        }
+
+        public Task<List<string>> GetRegisteredEventTypesAsync(
+            int moduleId,
+            CancellationToken cancellationToken = default)
+        {
+            if (!IsAuthorized(moduleId, PermissionNames.View))
+            {
+                _logger.Log(LogLevel.Error, this, LogFunction.Security, "Unauthorized Webhook Event Types Get Attempt {ModuleId}", moduleId);
+                return Task.FromResult(new List<string>());
+            }
+
+            var eventTypes = _registry.GetRegisteredEvents()
+                .OrderBy(item => item, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            return Task.FromResult(eventTypes);
         }
 
         public async Task<Models.WebhookSubscription> AddSubscriptionAsync(
