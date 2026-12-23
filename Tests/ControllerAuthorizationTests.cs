@@ -100,6 +100,29 @@ public class ControllerAuthorizationTests
         Assert.Equal(1, service.RetryCalls);
     }
 
+    [Fact]
+    public async Task DeliveryClear_RejectsMismatchedAuthModule()
+    {
+        var (controller, service, httpContext) = CreateDeliveryController("authmoduleid=999", isHost: false);
+
+        var result = await controller.Clear(_moduleId);
+
+        Assert.Equal(0, result);
+        Assert.Equal((int)System.Net.HttpStatusCode.Forbidden, httpContext.Response.StatusCode);
+        Assert.Equal(0, service.ClearCalls);
+    }
+
+    [Fact]
+    public async Task DeliveryClear_AllowsAuthorizedModuleEntity()
+    {
+        var (controller, service, _) = CreateDeliveryController($"authmoduleid={_moduleId}", isHost: false);
+
+        var result = await controller.Clear(_moduleId);
+
+        Assert.Equal(3, result);
+        Assert.Equal(1, service.ClearCalls);
+    }
+
     private static (WebhookEndpointController Controller, StubEndpointService Service, DefaultHttpContext Context) CreateEndpointController(
         string query,
         bool isHost)
@@ -248,6 +271,8 @@ public class ControllerAuthorizationTests
     {
         public int RetryCalls { get; private set; }
 
+        public int ClearCalls { get; private set; }
+
         public Task<List<WebhookDeliveryEntity>> GetDeliveriesAsync(int moduleId, CancellationToken cancellationToken = default) =>
             Task.FromResult(new List<WebhookDeliveryEntity>());
 
@@ -258,6 +283,12 @@ public class ControllerAuthorizationTests
         {
             RetryCalls++;
             return Task.FromResult(new WebhookDeliveryEntity { WebhookDeliveryId = webhookDeliveryId });
+        }
+
+        public Task<int> ClearDeliveriesAsync(int moduleId, CancellationToken cancellationToken = default)
+        {
+            ClearCalls++;
+            return Task.FromResult(3);
         }
     }
 }

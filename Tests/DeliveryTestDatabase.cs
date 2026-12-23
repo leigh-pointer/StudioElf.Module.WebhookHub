@@ -54,7 +54,8 @@ internal sealed class DeliveryTestDatabase : IDisposable
     public async Task<WebhookEventEntity> SeedEventAsync(
         int siteId = 1,
         string eventType = "contact.created",
-        string payload = "{\"contactId\":7,\"email\":\"person@example.com\"}")
+        string payload = "{\"contactId\":7,\"email\":\"person@example.com\"}",
+        int? moduleId = 3)
     {
         return await Events.AddEventAsync(new WebhookEventEntity
         {
@@ -62,7 +63,7 @@ internal sealed class DeliveryTestDatabase : IDisposable
             EventType = eventType,
             OccurredUtc = TimeProvider.GetUtcNow().UtcDateTime,
             SiteId = siteId,
-            ModuleId = 3,
+            ModuleId = moduleId,
             SchemaVersion = 2,
             Payload = payload
         });

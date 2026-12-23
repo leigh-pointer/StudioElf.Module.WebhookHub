@@ -28,7 +28,10 @@ Reserved names:
 
 - `studioelf.webhook.test` is reserved for administrative endpoint test requests. It is
   not a business event and must not be registered by modules.
-- `oqtane.entity.changed` is reserved for the planned native Oqtane event bridge.
+- `oqtane.framework.event` is used by the delivered native Oqtane events example
+  (Example E). Modules must not register or publish this event type.
+- `oqtane.entity.changed` was reserved in the original feasibility design for the native
+  Oqtane event bridge; the implemented example uses `oqtane.framework.event` instead.
 
 This is a convention, not an enforced restriction. Use additional segments where needed,
 for example `helpdesk.ticket.escalated.urgent`, while keeping the prefix stable.

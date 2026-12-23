@@ -7,14 +7,16 @@ This roadmap describes the development of StudioElf Webhook Hub.
 The project is developed incrementally, establishing a reusable event publishing foundation
 before durable delivery, security and advanced integration capabilities.
 
-Phases 1 to 4 are implemented. Phase 5 and the native Oqtane event integration
-workstream remain planned.
+Phases 1 to 4 are implemented, and the native Oqtane event integration is delivered as
+Example E. Phase 5 remains planned.
 
-**Current project status:** Phase 4 complete (2026-12-22). Publishing, reliable delivery,
-security, administration and developer experience are implemented. Local build, 283
-automated tests and local package-feed verification pass; NuGet publication and GitHub
-Actions runs remain pending external credentials and resolution of the GitHub account
-billing lock. Next: native Oqtane event integration.
+**Current project status:** Phases 1 to 4 complete and native Oqtane events example
+implemented (2026-12-22). Publishing, reliable delivery, security, administration,
+developer experience and the installable Oqtane events example with independent receiver
+are implemented. Local build, 320 automated tests, local package-feed verification and
+example module package build pass; NuGet publication and GitHub Actions runs remain
+pending external credentials and resolution of the GitHub account billing lock. Next:
+Phase 5 advanced capabilities.
 
 ## Phase 1: Foundation - complete
 
@@ -125,36 +127,42 @@ and the Hub. Publishing at runtime requires the Webhook Hub module to be install
 
 **Outcome:** A secure and manageable webhook infrastructure suitable for broader testing.
 
-## Native Oqtane event integration - next workstream
+## Native Oqtane event integration - Example E complete
 
 **Objective:** Let an administrator subscribe to native Oqtane entity events without every
 module developer having to write publishing code.
 
-This is a distinct integration workstream, sequenced after Phase 3. It reuses the existing
-delivery pipeline, including outbox, subscription matching, retry, signing and destination
-validation. It is not a prerequisite for Phase 4.
+Delivered as Example E in [Examples/OqtaneEvents/Make Oqtane Events Actionable.md](Examples/OqtaneEvents/Make%20Oqtane%20Events%20Actionable.md)
+and documented in [docs/oqtane-events-example.md](docs/oqtane-events-example.md). The
+example reuses the existing delivery pipeline, including outbox, subscription matching,
+retry, signing and destination validation.
 
-### Planned deliverables
+### Delivered
 
-- An `IEventSubscriber` bridge in the Hub server assembly.
+- Installable example module `StudioElf.Module.WebhookHub.OqtaneEvents` containing an
+  `IEventSubscriber` bridge that publishes through `IWebhookEventPublisher`.
 - Capture of `Create`, `Update`, `Delete`, `Login`, `Logout` and `Download` actions.
 - Ignore `Refresh` and `Reload` actions.
-- A reference-only `oqtane.entity.changed` event with tenant, site, entity, action and
-  occurrence time.
+- Reference-only `oqtane.framework.event` event (schema version 1) with tenant, site,
+  entity, action and occurrence time.
 - Subscription configuration for native events alongside module-published events.
-- Install-and-configure validation for a fresh Webhook Hub installation.
+- Independent receiver application `StudioElf.WebhookHub.EventReceiver` with HMAC
+  verification, timestamp tolerance, EventId idempotency, execution history and sanitized
+  diagnostics.
+- Automated tests, module package build and runtime smoke validation.
 
 ### Acceptance criteria
 
-- An administrator can subscribe to native Oqtane events after installing Webhook Hub,
-  without writing code.
+- An administrator can subscribe to native Oqtane events after installing the example
+  module, without writing code.
 - Native events flow through the same delivery, signing, retry and attempt history as
   module-published events.
 - Refresh/Reload noise is excluded.
 - The native event bridge does not block or degrade the originating Oqtane operation.
 
-**Outcome:** Webhook Hub is useful immediately after installation, while retaining the
-module publishing contract for custom business events.
+**Outcome:** Webhook Hub demonstrates immediate usefulness for native Oqtane events while
+retaining the module publishing contract for custom business events. Deliberate latency
+and synchronous capture trade-offs are documented in `docs/oqtane-event-limitations.md`.
 
 ## Phase 4: Developer experience - complete
 
@@ -250,11 +258,11 @@ community feedback provide better insight into actual requirements.
 
 ## Current milestone
 
-**Phase 4: Developer experience - complete**
+**Phase 4 and native Oqtane events example - complete**
 
 Developer packages, conventions, examples, testing utilities and endpoint diagnostics are
-implemented and verified locally, including local package-feed consumption. The next
-workstream is native Oqtane event integration, followed by Phase 5 advanced capabilities.
+implemented and verified locally, including local package-feed consumption. The native
+Oqtane event integration is delivered as Example E. Next: Phase 5 advanced capabilities.
 
 ---
 

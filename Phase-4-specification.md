@@ -709,6 +709,8 @@ The workstream may be delivered before, during or after Phase 4 according to imp
 
 It must not be silently included in Phase 4 acceptance criteria.
 
+**Delivery note:** The native Oqtane event integration was delivered after Phase 4 as Example E in `Examples/OqtaneEvents`, documented in `docs/oqtane-events-example.md`, with its own verification record in `Examples/OqtaneEvents/Make Oqtane Events Actionable.md` section 16. Phase 4 acceptance criteria above remain unchanged.
+
 ---
 
 ## 16. Contributor readiness

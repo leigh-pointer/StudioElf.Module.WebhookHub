@@ -75,5 +75,20 @@ namespace StudioElf.Module.WebhookHub.Controllers
             HttpContext.Response.StatusCode = (int)HttpStatusCode.Forbidden;
             return null;
         }
+
+        // POST api/<controller>/clear/6
+        [HttpPost("clear/{moduleid}")]
+        [Authorize]
+        public async Task<int> Clear(int moduleid)
+        {
+            if (IsAuthorizedEntityId(EntityNames.Module, moduleid))
+            {
+                return await _deliveryService.ClearDeliveriesAsync(moduleid);
+            }
+
+            _logger.Log(LogLevel.Error, this, LogFunction.Security, "Unauthorized Webhook Delivery Clear Attempt {ModuleId}", moduleid);
+            HttpContext.Response.StatusCode = (int)HttpStatusCode.Forbidden;
+            return 0;
+        }
     }
 }

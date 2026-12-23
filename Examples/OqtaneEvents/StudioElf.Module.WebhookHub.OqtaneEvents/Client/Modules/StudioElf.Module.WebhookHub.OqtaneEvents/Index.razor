@@ -1,0 +1,33 @@
+@inject IStringLocalizer<Index> Localizer
+
+@namespace StudioElf.Module.WebhookHub.OqtaneEvents
+@inherits ModuleBase
+
+<div class="oe-example">
+    <h4>@Localizer["Title"]</h4>
+    <p>@Localizer["Description"]</p>
+
+    <h6>@Localizer["EventType"]</h6>
+    <p><code>@OqtaneFrameworkEventTypes.EventType</code> (v@(OqtaneFrameworkEventTypes.SchemaVersion))</p>
+
+    <h6>@Localizer["SupportedActions"]</h6>
+    <ul>
+        <li>@OqtaneFrameworkEventTypes.Create</li>
+        <li>@OqtaneFrameworkEventTypes.Update</li>
+        <li>@OqtaneFrameworkEventTypes.Delete</li>
+        <li>@OqtaneFrameworkEventTypes.Login</li>
+        <li>@OqtaneFrameworkEventTypes.Logout</li>
+        <li>@OqtaneFrameworkEventTypes.Download</li>
+    </ul>
+
+    <p>@Localizer["RefreshIgnored"]</p>
+    <p>@Localizer["Configuration"]</p>
+</div>
+
+@code {
+    public override string RenderMode => RenderModes.Static;
+
+    public override string Title => "Oqtane Events Example";
+
+    public override SecurityAccessLevel SecurityAccessLevel => SecurityAccessLevel.View;
+}

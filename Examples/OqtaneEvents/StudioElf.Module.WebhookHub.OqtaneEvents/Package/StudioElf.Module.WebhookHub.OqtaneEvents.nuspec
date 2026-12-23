@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2010/07/nuspec.xsd">
+  <metadata>
+    <id>StudioElf.Module.WebhookHub.OqtaneEvents</id>
+    <version>1.0.0</version>
+    <authors>StudioElf</authors>
+    <owners>StudioElf</owners>
+    <title>Oqtane Events Example for StudioElf Webhook Hub</title>
+    <description>Example Oqtane module that captures native Oqtane framework SyncEvents and publishes them through StudioElf Webhook Hub. Requires StudioElf Webhook Hub.</description>
+    <copyright>StudioElf</copyright>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <license type="expression">MIT</license>
+    <projectUrl>https://github.com/leigh-pointer/StudioElf.Module.WebhookHub</projectUrl>
+    <tags>oqtane module webhook events example</tags>
+    <packageTypes>
+      <packageType name="Dependency" />
+      <packageType name="Oqtane.Framework" version="11.0.1" />
+    </packageTypes>
+  </metadata>
+</package>

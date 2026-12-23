@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Version>1.0.0</Version>
+    <AssemblyName>StudioElf.WebhookHub.EventReceiver</AssemblyName>
+    <RootNamespace>StudioElf.WebhookHub.EventReceiver</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Description>Example receiving application for StudioElf Webhook Hub native Oqtane framework events.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Receiver\StudioElf.Module.WebhookHubExamples.Receiver.csproj" />
+  </ItemGroup>
+
+</Project>

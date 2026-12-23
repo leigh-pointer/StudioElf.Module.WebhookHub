@@ -30,10 +30,10 @@ Additional action strings used by the framework: `Login`, `Logout` and `Download
 
 Actions:
 
-- `Create`, `Update`, `Delete` — framework entity changes.
-- `Refresh`, `Reload` — client cache/page-state synchronisation. These are also the only
+- `Create`, `Update`, `Delete` - framework entity changes.
+- `Refresh`, `Reload` - client cache/page-state synchronisation. These are also the only
   actions retained in the in-memory sync list (for roughly one hour).
-- `Login`, `Logout`, `Download` — authentication and file access signals raised with the
+- `Login`, `Logout`, `Download` - authentication and file access signals raised with the
   same `SyncEvent` shape.
 
 Entity names include `Alias`, `File`, `Folder`, `Language`, `Module`, `ModuleDefinition`,
@@ -82,16 +82,36 @@ requires a process restart or cache eviction before discovery changes take effec
 - **Startup event.** The Host `Reload` event is raised before hosted services start and is
   not delivered to subscribers.
 
-## Proposed bridge (not implemented)
+## Implemented example (Example E)
 
-This is a distinct integration workstream, sequenced after Phase 3 as the next planned
-workstream. It is not part of the Phase 2 delivery pipeline or Phase 3 security work. The
-following design is recorded for that workstream; no runtime code exists yet.
+The integration is implemented as Example E in
+[Examples/OqtaneEvents/StudioElf.Module.WebhookHub.OqtaneEvents](../Examples/OqtaneEvents/StudioElf.Module.WebhookHub.OqtaneEvents)
+with an independent receiver application in
+[Examples/OqtaneEvents/StudioElf.WebhookHub.EventReceiver](../Examples/OqtaneEvents/StudioElf.WebhookHub.EventReceiver).
+It is not part of the Phase 2 delivery pipeline or the Hub server assembly; it is a
+separate installable example module that reuses the existing publishing contract and
+delivery pipeline. See:
 
-- Add `OqtaneEventSubscriber : IEventSubscriber` to the Hub server assembly.
+- [oqtane-events-example.md](oqtane-events-example.md) - overview and build steps.
+- [oqtane-event-subscriber.md](oqtane-event-subscriber.md) - subscriber design and isolation.
+- [oqtane-event-payload.md](oqtane-event-payload.md) - event type, schema and payload.
+- [event-receiver.md](event-receiver.md) - receiver verification, idempotency and history.
+- [oqtane-events-demo.md](oqtane-events-demo.md) - step-by-step demonstration.
+- [oqtane-event-limitations.md](oqtane-event-limitations.md) - constraints and trade-offs.
+- [Make Oqtane Events Actionable.md](../Examples/OqtaneEvents/Make%20Oqtane%20Events%20Actionable.md) - specification and verification record.
+
+Implemented behaviour:
+
+- `OqtaneFrameworkEventSubscriber : IEventSubscriber` in the example module server
+  assembly (`StudioElf.Module.WebhookHub.OqtaneEvents.Server.Oqtane`), discovered by
+  Oqtane's `EventDistributorHostedService`.
 - Capture actions: `Create`, `Update`, `Delete`, `Login`, `Logout`, `Download`.
-- Ignore `Refresh`, `Reload` and events with `SiteId <= 0`.
-- Publish a stable event type `oqtane.entity.changed` with schema version `1`.
+- Ignore `Refresh`, `Reload` and invalid contexts (missing tenant or site, empty entity
+  or action).
+- Process-wide capture filter in Oqtane configuration section `WebhookHub:OqtaneEvents`
+  (`Enabled`, `Actions`, `Entities`); defaults capture all supported actions and entities.
+  Filtered events return before scope creation or Hub capture.
+- Publish event type `oqtane.framework.event` with schema version `1`.
 - Payload is reference-only:
 
   ```json
@@ -105,12 +125,12 @@ following design is recorded for that workstream; no runtime code exists yet.
   }
   ```
 
-- Persist through a server ingestion service that accepts an explicit `SiteId` from the
-  `SyncEvent`. The subscriber must not rely on the ambient `ITenantManager`, which is
-  request-scoped.
-- Await persistence inside `EntityChanged` so the event is durable before the framework
-  operation returns. Do not perform external HTTP delivery in the handler.
-- Log and swallow capture failures so framework operations are unaffected.
+- The subscriber injects `IServiceScopeFactory` and `OqtaneEventsOptions`, creates an
+  isolated scope, sets an explicit tenant/site alias (`AliasId = -1`) and publishes
+  through `IWebhookEventPublisher`. It does not rely on ambient request-scoped tenant state.
+- Publication is awaited inside `EntityChanged` so the event is captured before the
+  framework operation returns. External HTTP delivery is not performed in the handler.
+- Capture failures are logged and swallowed so framework operations are unaffected.
 - Delivery remains the responsibility of the existing outbox, subscription matching,
   retry, signing and destination validation pipeline.
 

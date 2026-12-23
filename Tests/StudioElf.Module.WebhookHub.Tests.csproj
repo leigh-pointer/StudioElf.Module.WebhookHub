@@ -25,6 +25,8 @@
     <ProjectReference Include="..\Example\StudioElf.Module.WebhookHubExample.csproj" />
     <ProjectReference Include="..\Examples\Business\StudioElf.Module.WebhookHubExamples.Business.csproj" />
     <ProjectReference Include="..\Examples\Receiver\StudioElf.Module.WebhookHubExamples.Receiver.csproj" />
+    <ProjectReference Include="..\Examples\OqtaneEvents\StudioElf.Module.WebhookHub.OqtaneEvents\Server\StudioElf.Module.WebhookHub.OqtaneEvents.Server.csproj" />
+    <ProjectReference Include="..\Examples\OqtaneEvents\StudioElf.WebhookHub.EventReceiver\StudioElf.WebhookHub.EventReceiver.csproj" />
     <ProjectReference Include="..\Server\StudioElf.Module.WebhookHub.Server.csproj" />
     <ProjectReference Include="..\Testing\StudioElf.WebhookHub.Testing.csproj" />
   </ItemGroup>

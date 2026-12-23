@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Version>1.0.0</Version>
+    <Product>StudioElf.Module.WebhookHub.OqtaneEvents</Product>
+    <Authors>StudioElf</Authors>
+    <Company>StudioElf</Company>
+    <Description>Client component of the native Oqtane events integration example module.</Description>
+    <Copyright>StudioElf</Copyright>
+    <AssemblyName>StudioElf.Module.WebhookHub.OqtaneEvents.Client.Oqtane</AssemblyName>
+    <RootNamespace>StudioElf.Module.WebhookHub.OqtaneEvents</RootNamespace>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Shared\StudioElf.Module.WebhookHub.OqtaneEvents.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Oqtane.Client"><HintPath>$(OqtaneFrameworkBinPath)\Oqtane.Client.dll</HintPath></Reference>
+    <Reference Include="Oqtane.Shared"><HintPath>$(OqtaneFrameworkBinPath)\Oqtane.Shared.dll</HintPath></Reference>
+  </ItemGroup>
+
+</Project>

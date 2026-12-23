@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Oqtane.Infrastructure;
+using StudioElf.Module.WebhookHub.Administration;
 using StudioElf.Module.WebhookHub.Delivery;
 using StudioElf.Module.WebhookHub.Events;
 using StudioElf.Module.WebhookHub.Repository;
@@ -53,6 +54,7 @@ namespace StudioElf.Module.WebhookHub.Startup
             // Phase 2.3 background delivery engine
             services.AddSingleton(sp => WebhookDeliveryWorkerOptions.FromConfiguration(sp.GetService<IConfigurationRoot>()));
             services.AddSingleton(sp => WebhookSecurityOptions.FromConfiguration(sp.GetService<IConfigurationRoot>()));
+            services.AddSingleton(sp => WebhookAdministrationOptions.FromConfiguration(sp.GetService<IConfigurationRoot>()));
             services.AddSingleton<IWebhookDestinationValidator>(sp =>
             {
                 var security = sp.GetRequiredService<WebhookSecurityOptions>();

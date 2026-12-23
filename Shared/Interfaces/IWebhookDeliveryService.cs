@@ -26,5 +26,13 @@ namespace StudioElf.Module.WebhookHub.Services
             int webhookDeliveryId,
             int moduleId,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Permanently deletes all delivery history (deliveries and attempts) for the
+        /// current site. Captured events, subscriptions and endpoints are preserved.
+        /// </summary>
+        Task<int> ClearDeliveriesAsync(
+            int moduleId,
+            CancellationToken cancellationToken = default);
     }
 }

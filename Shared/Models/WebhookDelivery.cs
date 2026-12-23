@@ -99,5 +99,54 @@ namespace StudioElf.Module.WebhookHub.Models
         /// </summary>
         [NotMapped]
         public string EndpointName { get; set; }
+
+        /// <summary>
+        /// Publisher metadata registered for the event type; populated by administration queries.
+        /// </summary>
+        [NotMapped]
+        public string Publisher { get; set; }
+
+        /// <summary>
+        /// Originating Oqtane module from the captured event, where applicable.
+        /// </summary>
+        [NotMapped]
+        public int? ModuleId { get; set; }
+
+        /// <summary>
+        /// UTC occurrence time of the captured event.
+        /// </summary>
+        [NotMapped]
+        public DateTime? OccurredUtc { get; set; }
+
+        /// <summary>
+        /// Schema version of the captured event.
+        /// </summary>
+        [NotMapped]
+        public int? SchemaVersion { get; set; }
+
+        /// <summary>
+        /// Reference entity name parsed from a supported reference-only payload.
+        /// </summary>
+        [NotMapped]
+        public string EntityName { get; set; }
+
+        /// <summary>
+        /// Reference entity identifier parsed from a supported reference-only payload.
+        /// </summary>
+        [NotMapped]
+        public int? EntityId { get; set; }
+
+        /// <summary>
+        /// Reference action parsed from a supported reference-only payload.
+        /// </summary>
+        [NotMapped]
+        public string Action { get; set; }
+
+        /// <summary>
+        /// Serialised event payload JSON. Populated only when payload inspection is
+        /// explicitly enabled and the caller has the ViewDiagnostics capability.
+        /// </summary>
+        [NotMapped]
+        public string Payload { get; set; }
     }
 }

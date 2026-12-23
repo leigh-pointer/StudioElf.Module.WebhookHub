@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
@@ -9,7 +10,9 @@ using Oqtane.Infrastructure;
 using Oqtane.Models;
 using Oqtane.Security;
 using Oqtane.Shared;
+using StudioElf.Module.WebhookHub.Administration;
 using StudioElf.Module.WebhookHub.Delivery;
+using StudioElf.Module.WebhookHub.Events;
 using StudioElf.Module.WebhookHub.Enums;
 using StudioElf.Module.WebhookHub.Repository;
 using StudioElf.Module.WebhookHub.Security;
@@ -17,10 +20,12 @@ using StudioElf.Module.WebhookHub.Security;
 namespace StudioElf.Module.WebhookHub.Services
 {
     /// <summary>
-    /// Read-only, site-scoped delivery and attempt status plus manual retry.
+    /// Site-scoped delivery and attempt status, manual retry and delivery history clearing.
     /// </summary>
     public class WebhookDeliveryService : IWebhookDeliveryService
     {
+        private const string _oqtaneFrameworkEventType = "oqtane.framework.event";
+
         private readonly IWebhookDeliveryRepository _deliveries;
         private readonly IWebhookDeliveryAttemptRepository _attempts;
         private readonly IWebhookEventRepository _events;
@@ -28,6 +33,8 @@ namespace StudioElf.Module.WebhookHub.Services
         private readonly IWebhookEndpointRepository _endpoints;
         private readonly IWebhookDestinationValidator _destinationValidator;
         private readonly IUserPermissions _userPermissions;
+        private readonly IWebhookEventRegistry _registry;
+        private readonly WebhookAdministrationOptions _administrationOptions;
         private readonly ILogManager _logger;
         private readonly IHttpContextAccessor _accessor;
         private readonly TimeProvider _timeProvider;
@@ -44,7 +51,9 @@ namespace StudioElf.Module.WebhookHub.Services
             ITenantManager tenantManager,
             ILogManager logger,
             IHttpContextAccessor accessor,
-            TimeProvider timeProvider)
+            TimeProvider timeProvider,
+            IWebhookEventRegistry registry,
+            WebhookAdministrationOptions administrationOptions)
         {
             _deliveries = deliveries;
             _attempts = attempts;
@@ -53,6 +62,8 @@ namespace StudioElf.Module.WebhookHub.Services
             _endpoints = endpoints;
             _destinationValidator = destinationValidator;
             _userPermissions = userPermissions;
+            _registry = registry;
+            _administrationOptions = administrationOptions;
             _logger = logger;
             _accessor = accessor;
             _timeProvider = timeProvider;
@@ -70,6 +81,7 @@ namespace StudioElf.Module.WebhookHub.Services
             }
 
             var canViewDiagnostics = IsAuthorized(moduleId, WebhookHubPermissions.ViewDiagnostics);
+            var canViewPayloads = canViewDiagnostics && _administrationOptions.ShowEventPayloads;
             var deliveries = (await _deliveries.GetDeliveriesAsync(_alias.SiteId, cancellationToken)).ToList();
             var subscriptions = (await _subscriptions.GetSubscriptionsAsync(_alias.SiteId, cancellationToken))
                 .ToDictionary(item => item.WebhookSubscriptionId);
@@ -87,6 +99,25 @@ namespace StudioElf.Module.WebhookHub.Services
                 var webhookEvent = await _events.GetEventAsync(delivery.EventId, _alias.SiteId, cancellationToken);
                 delivery.EventType = webhookEvent?.EventType;
 
+                if (webhookEvent != null)
+                {
+                    delivery.ModuleId = webhookEvent.ModuleId;
+                    delivery.OccurredUtc = webhookEvent.OccurredUtc;
+                    delivery.SchemaVersion = webhookEvent.SchemaVersion;
+
+                    if (_registry.TryGetRegistration(webhookEvent.EventType, out var registration))
+                    {
+                        delivery.Publisher = registration.Publisher;
+                    }
+
+                    PopulateReferenceSummary(delivery, webhookEvent);
+
+                    if (canViewPayloads)
+                    {
+                        delivery.Payload = webhookEvent.Payload;
+                    }
+                }
+
                 if (!canViewDiagnostics)
                 {
                     delivery.LastError = null;
@@ -95,6 +126,47 @@ namespace StudioElf.Module.WebhookHub.Services
             }
 
             return deliveries;
+        }
+
+        private static void PopulateReferenceSummary(Models.WebhookDelivery delivery, Models.WebhookEvent webhookEvent)
+        {
+            if (!string.Equals(webhookEvent.EventType, _oqtaneFrameworkEventType, StringComparison.OrdinalIgnoreCase)
+                || string.IsNullOrWhiteSpace(webhookEvent.Payload))
+            {
+                return;
+            }
+
+            try
+            {
+                using var document = JsonDocument.Parse(webhookEvent.Payload);
+                var root = document.RootElement;
+                if (root.ValueKind != JsonValueKind.Object)
+                {
+                    return;
+                }
+
+                if (root.TryGetProperty("entityName", out var entityName)
+                    && entityName.ValueKind == JsonValueKind.String)
+                {
+                    delivery.EntityName = entityName.GetString();
+                }
+
+                if (root.TryGetProperty("entityId", out var entityId)
+                    && entityId.TryGetInt32(out var parsedEntityId))
+                {
+                    delivery.EntityId = parsedEntityId;
+                }
+
+                if (root.TryGetProperty("action", out var action)
+                    && action.ValueKind == JsonValueKind.String)
+                {
+                    delivery.Action = action.GetString();
+                }
+            }
+            catch (JsonException)
+            {
+                // Malformed payloads do not prevent delivery administration from loading.
+            }
         }
 
         public async Task<List<Models.WebhookDeliveryAttempt>> GetAttemptsAsync(
@@ -178,6 +250,30 @@ namespace StudioElf.Module.WebhookHub.Services
                 delivery.EventId);
 
             return await _deliveries.GetDeliveryAsync(webhookDeliveryId, _alias.SiteId, cancellationToken);
+        }
+
+        public async Task<int> ClearDeliveriesAsync(
+            int moduleId,
+            CancellationToken cancellationToken = default)
+        {
+            if (!IsAuthorized(moduleId, WebhookHubPermissions.RetryDeliveries))
+            {
+                _logger.Log(_alias.SiteId, LogLevel.Error, this, LogFunction.Security, "Unauthorized Webhook Delivery Clear Attempt {ModuleId}", moduleId);
+                return 0;
+            }
+
+            var deletedDeliveries = await _deliveries.ClearDeliveriesAsync(_alias.SiteId, cancellationToken);
+
+            _logger.Log(
+                _alias.SiteId,
+                LogLevel.Information,
+                this,
+                LogFunction.Delete,
+                "Webhook delivery history cleared {DeletedCount} {SiteId}",
+                deletedDeliveries,
+                _alias.SiteId);
+
+            return deletedDeliveries;
         }
 
         private bool IsAuthorized(int moduleId, string capability)

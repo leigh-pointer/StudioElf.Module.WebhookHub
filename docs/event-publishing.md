@@ -172,8 +172,9 @@ dotnet test Tests/StudioElf.Module.WebhookHub.Tests.csproj
 
 - No external delivery, subscriptions, signing or retries.
 - Oqtane framework entity-change notifications (`SyncEvent`) are not captured in Phase 1.
-  The verified integration design, constraints and proposed Phase 2 bridge are documented
-  in [oqtane-framework-events.md](oqtane-framework-events.md).
+  The verified mechanism, constraints and the implemented example bridge are documented
+  in [oqtane-framework-events.md](oqtane-framework-events.md) and
+  [oqtane-events-example.md](oqtane-events-example.md).
 - No administration UI or delivery history.
 - The example is an illustrative library, not an installable Oqtane module.
 - Event capture persists in the publishing request; there is no background processing.

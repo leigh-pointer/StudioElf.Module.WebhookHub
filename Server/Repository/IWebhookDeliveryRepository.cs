@@ -63,5 +63,14 @@ namespace StudioElf.Module.WebhookHub.Repository
             int siteId,
             DateTime nextAttemptUtc,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Permanently deletes all delivery records and delivery attempts for the specified
+        /// site. Captured events, subscriptions and endpoints are not affected.
+        /// Returns the number of deleted deliveries.
+        /// </summary>
+        Task<int> ClearDeliveriesAsync(
+            int siteId,
+            CancellationToken cancellationToken = default);
     }
 }

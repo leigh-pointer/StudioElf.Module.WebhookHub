@@ -1,7 +1,8 @@
 # Integration Examples
 
-The repository contains four practical integration examples. Each references only the
-public abstractions or its own BCL dependencies, never Hub implementation projects.
+The repository contains five integration examples. Each references only the public
+abstractions, its own BCL dependencies or the Oqtane framework, never Hub implementation
+projects.
 
 ## Example A: Minimal publisher
 
@@ -64,6 +65,38 @@ Project: `Examples/Receiver/`
   and acknowledges duplicate EventId values so the Hub stops retrying.
 
 See [hmac-verification.md](hmac-verification.md) for the ASP.NET Core minimal API version.
+
+## Example E: Make Oqtane Events Actionable (implemented)
+
+Specification and verification: [Examples/OqtaneEvents/Make Oqtane Events Actionable.md](../Examples/OqtaneEvents/Make%20Oqtane%20Events%20Actionable.md)
+
+Getting started: [Examples/OqtaneEvents/README.md](../Examples/OqtaneEvents/README.md)
+
+Documentation: [oqtane-events-example.md](oqtane-events-example.md)
+
+Native Oqtane framework events are captured through an `IEventSubscriber` and delivered
+through the existing Hub pipeline:
+
+- Example Oqtane module: `Examples/OqtaneEvents/StudioElf.Module.WebhookHub.OqtaneEvents/`
+  (`StudioElf.Module.WebhookHub.OqtaneEvents`).
+  - Captures `Create`, `Update`, `Delete`, `Login`, `Logout` and `Download`; ignores
+    `Refresh` and `Reload`.
+  - Publishes registered event type `oqtane.framework.event` (schema version 1) with a
+    reference-only payload (tenant, site, entity, action, occurrence time).
+  - Uses an isolated scope and `IServiceScopeFactory`; performs no direct database access
+    or HTTP requests.
+  - Builds as an installable Oqtane module package.
+- Independent receiver application:
+  `Examples/OqtaneEvents/StudioElf.WebhookHub.EventReceiver/`
+  (`StudioElf.WebhookHub.EventReceiver`).
+  - ASP.NET Core receiver endpoint with HMAC verification, timestamp tolerance, EventId
+    idempotency, execution recording and a server-rendered execution history interface.
+  - References no Oqtane assemblies; reuses `Examples/Receiver` verification helpers.
+- Demonstration guide: [oqtane-events-demo.md](oqtane-events-demo.md).
+
+This is a separate example module, not part of the core Webhook Hub module. It reuses the
+existing capture, subscription matching, durable delivery, retry, HMAC signing and
+destination validation pipeline.
 
 ## Integration template
 

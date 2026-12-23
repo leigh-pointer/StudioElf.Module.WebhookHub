@@ -111,7 +111,7 @@ Module permission names are registered in `ModuleDefinition.PermissionNames`:
 | `ManageEndpoints` | Create, edit, enable, disable and delete endpoints. |
 | `ManageSubscriptions` | Create, edit, enable, disable and delete subscriptions. |
 | `ViewDiagnostics` | View delivery attempts, failure categories and failure details. |
-| `RetryDeliveries` | Manually retry eligible failed deliveries. |
+| `RetryDeliveries` | Manually retry eligible failed deliveries and clear delivery history. |
 | `ManageSecurity` | Generate and rotate endpoint signing secrets. |
 
 - Permissions are enforced server-side in the server services. Controllers require an
@@ -125,8 +125,8 @@ Module permission names are registered in `ModuleDefinition.PermissionNames`:
 
 - Every administrative read and write uses the site resolved from the Oqtane tenant
   context. Client-supplied site values are ignored.
-- Cross-site endpoint, subscription, delivery, attempt and manual retry operations return
-  no data or are rejected.
+- Cross-site endpoint, subscription, delivery, attempt, manual retry and delivery history
+  clearing operations return no data, affect only the current site, or are rejected.
 - Manual retry validates delivery site, endpoint ownership, endpoint enabled state,
   secret presence and destination policy before requeueing.
 
@@ -145,13 +145,28 @@ Module permission names are registered in `ModuleDefinition.PermissionNames`:
 - Failure categories: `Security`, `Configuration`, `Timeout`, `Network`, `HttpStatus`,
   `Unexpected`.
 - Delivery and attempt records store sanitized error messages and categories. Endpoint
-  secrets, HMAC signatures, payloads, credentials and full destination URLs are not logged.
+  secrets, HMAC signatures, payloads, credentials and full destination URLs are not logged
+  and are not written to Oqtane audit entries.
 - Administrative audit events use Oqtane `ILogManager` (Oqtane Log) with actor, site and
   UTC timestamp captured by the platform. No separate persistent audit subsystem was
   introduced. Events include endpoint created/updated/enabled/disabled, subscription
-  lifecycle, secret generation/rotation, manual retry requests and destination policy
-  failures.
-- The administration UI does not display event payloads.
+  lifecycle, secret generation/rotation, manual retry requests, delivery history cleared
+  and destination policy failures.
+- Delivery administration shows source metadata: publisher from event registration,
+  originating site, originating module (or `Oqtane framework` for reference events) and
+  the reference entity/action summary for `oqtane.framework.event` payloads. This is
+  reference metadata, not arbitrary payload content.
+- Event payload JSON is not displayed by default. It is returned to the administration UI
+  only when both conditions are true:
+  - `WebhookHub:Administration:ShowEventPayloads` is explicitly `true` (default `false`),
+    for example environment variable `WebhookHub__Administration__ShowEventPayloads=true`
+    in a development Oqtane server process.
+  - The caller has the `ViewDiagnostics` capability (or `Edit` fallback).
+- Payload inspection is a development and diagnostic convenience, not a security boundary.
+  Arbitrary module payloads may contain personal data, credentials or tokens. Do not use
+  localhost or development-environment checks as an access control; enable the setting
+  only in trusted development environments. Payloads are never written to logs and are
+  HTML-encoded in the administration UI.
 
 ## 8. Administrative endpoint testing
 

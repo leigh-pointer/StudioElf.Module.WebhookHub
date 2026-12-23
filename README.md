@@ -7,7 +7,7 @@ StudioElf Webhook Hub is an open-source integration infrastructure project desig
 
 It aims to make it straightforward for Oqtane framework components and independently developed modules to publish business events to external systems without each module having to implement its own webhook infrastructure.
 
-**Project status:** Phase 4 complete - developer package distribution, event conventions, examples, publisher testing utilities and endpoint testing implemented alongside Phases 1-3. Native Oqtane event integration and Phase 5 capabilities remain planned. Start with [docs/developer-getting-started.md](docs/developer-getting-started.md).
+**Project status:** Phases 1-4 complete plus the native Oqtane events example (Example E). Event publishing, reliable delivery, security, administration, developer packages and native Oqtane framework event integration example are implemented; Phase 5 capabilities remain planned. Start with [docs/developer-getting-started.md](docs/developer-getting-started.md) or [docs/oqtane-events-example.md](docs/oqtane-events-example.md).
 
 ---
 
@@ -134,6 +134,7 @@ The intended solution separates the reusable abstractions from the Oqtane module
 | `StudioElf.Module.WebhookHubExample` | Minimal example publisher                          | Phase 4 complete |
 | `Examples/Business`                  | Business module integration with multiple events   | Phase 4 complete |
 | `Examples/Receiver`                  | Receiver verification and idempotency example      | Phase 4 complete |
+| `Examples/OqtaneEvents`              | Native Oqtane events module and receiver example   | Implemented (Example E) |
 | `StudioElf.Module.WebhookHub.Tests`  | Automated tests                                    | Phases 1-4 complete |
 
 The solution follows the conventions of the Oqtane external module template.
@@ -164,17 +165,23 @@ Phases 1 to 4 are complete. Start with
   connect-time validation, redirects and proxy disabled.
 - Capability-based Oqtane permissions and site isolation.
 - Administration UI for endpoints, subscriptions, secrets, delivery history and attempt
-  diagnostics, with filtering and pagination.
-- Manual retry of eligible failed deliveries.
+  diagnostics, with filtering, pagination, automatic live refresh, source metadata
+  (publisher, site, module, reference entity/action) and opt-in gated payload inspection
+  for development.
+- Manual retry of eligible failed deliveries and per-site Clear All for delivery history.
 - Distributable `StudioElf.WebhookHub.Abstractions` package, optional
   `StudioElf.WebhookHub.Testing` package, event naming and payload design conventions,
   practical examples, integration template and endpoint test diagnostics.
-- Automated unit, persistence and integration tests (283 passing locally) and local
-  package-feed verification.
+- Native Oqtane events example (Example E): installable Oqtane module with
+  `IEventSubscriber` publishing `oqtane.framework.event`, process-wide capture filter
+  (`WebhookHub:OqtaneEvents` actions/entities allow-list), plus an independent receiver
+  application with HMAC verification, idempotency and execution history. See
+  [docs/oqtane-events-example.md](docs/oqtane-events-example.md).
+- Automated unit, persistence and integration tests (320 passing locally), local
+  package-feed verification and example module package build.
 
 **Planned**
 
-- Native Oqtane event integration (next workstream).
 - Inbound webhooks and advanced event filtering.
 - Rate limiting, advanced dead-letter management and historical event replay.
 - Operational health endpoints and advanced monitoring.
@@ -206,10 +213,13 @@ Phases 1 to 4 are complete. Start with
 - Minimal, business module, multiple event type and receiver examples; integration template.
 - Endpoint test requests using existing transport, signing and destination validation.
 
-### Native Oqtane event integration - next
+### Native Oqtane event integration - Example E complete
 
-- `IEventSubscriber` bridge capturing selected Oqtane `SyncEvent` actions.
-- Reuse of the existing delivery pipeline and Phase 3 security controls.
+- Installable example module with `IEventSubscriber` capturing selected Oqtane
+  `SyncEvent` actions and publishing `oqtane.framework.event`.
+- Independent event receiver application with HMAC verification, EventId idempotency,
+  execution history and sanitized diagnostics.
+- Reuses the existing delivery pipeline and Phase 3 security controls.
 
 ### Phase 5: Advanced capabilities - planned
 

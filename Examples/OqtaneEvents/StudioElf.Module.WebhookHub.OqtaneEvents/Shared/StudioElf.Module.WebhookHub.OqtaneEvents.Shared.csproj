@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Version>1.0.0</Version>
+    <Product>StudioElf.Module.WebhookHub.OqtaneEvents</Product>
+    <Authors>StudioElf</Authors>
+    <Company>StudioElf</Company>
+    <Description>Shared event payload contract for the StudioElf Webhook Hub native Oqtane events example.</Description>
+    <Copyright>StudioElf</Copyright>
+    <AssemblyName>StudioElf.Module.WebhookHub.OqtaneEvents.Shared.Oqtane</AssemblyName>
+    <RootNamespace>StudioElf.Module.WebhookHub.OqtaneEvents</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+</Project>

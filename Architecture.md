@@ -18,10 +18,10 @@ consume it, how endpoints are configured or how delivery is managed. Webhook Hub
 those responsibilities.
 
 **Document status:** As-built architecture for Phases 1 to 4
-**Implementation status:** Phases 1 to 4 complete (2026-12-22). Publishing, capture,
-durable delivery, retry and recovery, security, administration and developer experience
-are implemented. Native Oqtane event integration and Phase 5 advanced capabilities remain
-planned.
+**Implementation status:** Phases 1 to 4 complete and native Oqtane events example
+(Example E) implemented (2026-12-22). Publishing, capture, durable delivery, retry and
+recovery, security, administration, developer experience and the native Oqtane framework
+event example are implemented. Phase 5 advanced capabilities remain planned.
 
 Related documentation:
 
@@ -35,6 +35,10 @@ Related documentation:
 - [docs/security.md](docs/security.md)
 - [docs/hmac-verification.md](docs/hmac-verification.md)
 - [docs/oqtane-framework-events.md](docs/oqtane-framework-events.md)
+- [Examples/OqtaneEvents/Make Oqtane Events Actionable.md](Examples/OqtaneEvents/Make%20Oqtane%20Events%20Actionable.md) (Example E specification and verification)
+- [docs/oqtane-events-example.md](docs/oqtane-events-example.md)
+- [docs/oqtane-events-demo.md](docs/oqtane-events-demo.md)
+- [docs/event-receiver.md](docs/event-receiver.md)
 
 ## 2. Architectural objectives
 
@@ -305,10 +309,13 @@ The implementation follows established Oqtane module conventions:
 Existing Oqtane event infrastructure has been evaluated. Oqtane 11 exposes framework
 entity-change notifications through `IEventSubscriber` and `SyncEvent`
 (`ISyncManager.EntityChanged`). The notifications are synchronous, in-process and carry
-entity identifiers rather than entity payloads. A Hub subscriber can capture them and
-persist them for later delivery through the existing pipeline. This is the next planned
-integration workstream, sequenced after Phase 3. See
-[docs/oqtane-framework-events.md](docs/oqtane-framework-events.md).
+entity identifiers rather than entity payloads. A subscriber can capture them and
+publish them for later delivery through the existing pipeline. This is implemented as
+Example E in `Examples/OqtaneEvents/StudioElf.Module.WebhookHub.OqtaneEvents`, with an
+independent receiver application in `Examples/OqtaneEvents/StudioElf.WebhookHub.EventReceiver`.
+See [docs/oqtane-framework-events.md](docs/oqtane-framework-events.md),
+[docs/oqtane-events-example.md](docs/oqtane-events-example.md) and
+[Examples/OqtaneEvents/Make Oqtane Events Actionable.md](Examples/OqtaneEvents/Make%20Oqtane%20Events%20Actionable.md).
 
 The publishing abstraction remains independent of the Hub module.
 
@@ -438,6 +445,16 @@ security, extensibility or operational behaviour.
 | Developer documentation | Getting started, testing, integration examples, package reference, HMAC verification and `CONTRIBUTING.md` |
 | Endpoint diagnostics | `WebhookEndpointService.TestEndpointAsync`, `WebhookEndpointTestResult`, `WebhookDiagnosticTest` |
 
+### Example E: Native Oqtane events
+
+| Architecture concept | Implementation |
+|---|---|
+| Framework event subscriber | `OqtaneFrameworkEventSubscriber` in `Examples/OqtaneEvents/StudioElf.Module.WebhookHub.OqtaneEvents/Server/Subscribers` |
+| Event registration | `OqtaneFrameworkEventRegistration` (`oqtane.framework.event`, schema version 1) |
+| Event payload | `OqtaneFrameworkEvent` in the example Shared assembly |
+| Independent receiver | `Examples/OqtaneEvents/StudioElf.WebhookHub.EventReceiver` with HMAC verification, idempotency, execution store and HTML history |
+| Documentation | `docs/oqtane-events-example.md`, `docs/oqtane-event-subscriber.md`, `docs/oqtane-event-payload.md`, `docs/event-receiver.md`, `docs/oqtane-events-demo.md`, `docs/oqtane-event-limitations.md` |
+
 ## 19. Known gaps
 
 - Dual-secret overlap during secret rotation is not implemented. One active secret is used
@@ -445,6 +462,9 @@ security, extensibility or operational behaviour.
 - Per-endpoint last successful delivery and last failure summaries are not shown in the
   endpoint table; they are available through delivery history.
 - Delivery history retention and cleanup are not implemented.
+- The native Oqtane events example uses synchronous publication inside `EntityChanged`
+  and an in-memory receiver execution store; trade-offs are documented in
+  `docs/oqtane-event-limitations.md`.
 - Administration UI responsive layout compiles with Bootstrap 5.3 classes but has not been
   verified through an automated browser walkthrough.
 - NuGet.org publication of developer packages is not performed until a `NUGET_API_KEY`

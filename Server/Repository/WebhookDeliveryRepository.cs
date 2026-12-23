@@ -216,5 +216,26 @@ namespace StudioElf.Module.WebhookHub.Repository
 
             return affected == 1;
         }
+
+        public async Task<int> ClearDeliveriesAsync(
+            int siteId,
+            CancellationToken cancellationToken = default)
+        {
+            using var db = _factory.CreateDbContext();
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+            // Attempts are deleted explicitly for the site before deliveries so the
+            // operation does not depend on provider-specific cascade behaviour.
+            await db.WebhookDeliveryAttempt
+                .Where(item => item.SiteId == siteId)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            var deletedDeliveries = await db.WebhookDelivery
+                .Where(item => item.SiteId == siteId)
+                .ExecuteDeleteAsync(cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+            return deletedDeliveries;
+        }
     }
 }
